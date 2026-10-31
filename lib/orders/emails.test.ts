@@ -67,6 +67,28 @@ describe("order emails", () => {
     expect(m.text).toMatch(/not the receipt/);
   });
 
+  it("escapes what customers type before it goes into the designed version", () => {
+    const m = staffTransferReported({ ...order, fullName: "<img src=x onerror=alert(1)>" }, "https://admin", { payerName: '"><script>alert(1)</script>', amountNgn: 1, hasReceipt: false });
+    expect(m.html).not.toContain("<script>");
+    expect(m.html).not.toContain("<img src=x");
+    expect(m.html).toContain("&lt;script&gt;");
+  });
+
+  it("colours each email by the order's state, as on the order page", () => {
+    const bar = (hex: string) => `height="6" bgcolor="${hex}"`;
+    expect(orderPlaced(order, bank, shop).html).toContain(bar("#f49518")); // ember: waiting for payment
+    expect(orderPlaced({ ...order, status: "AWAITING_CONFIRMATION" }, bank, shop).html).toContain(bar("#0153b7")); // navy: checking
+    expect(paymentReceived({ ...order, status: "PAID", paidNgn: 850_000, balanceNgn: 0 }, shop, 850_000).html).toContain(bar("#468318")); // green
+    expect(statusChanged(order, shop, "CANCELLED")?.html).toContain(bar("#c62f1e")); // red
+  });
+
+  it("sends a plain-text copy with no markup, and the button's link written out", () => {
+    const m = orderPlaced(order, bank, shop);
+    expect(m.text).not.toMatch(/<[a-z]|\*\*/i);
+    expect(m.text).toContain(`Open your order page:\n${order.link}`);
+    expect(m.html).toContain(`href="${order.link}"`);
+  });
+
   it("warns owners about a changed account, with both versions", () => {
     const m = ownersBankChanged(bank, { ...bank, accountNumber: "0000000000" }, "Someone", new Date("2026-10-31T10:00:00Z"));
     expect(m.text).toContain("1049984602");

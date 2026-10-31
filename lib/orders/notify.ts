@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import { rolesWith, type Permission } from "../admin/permissions";
 import { db } from "../db";
-import { sendEmail } from "../email";
+import { SALES_FROM, sendEmail } from "../email";
 import { getBank, type BankDetails } from "../settings";
 import { SITE } from "../site";
 import * as mail from "./emails";
@@ -46,8 +46,9 @@ async function staffEmails(permission: Permission): Promise<string[]> {
   return [...new Set([...users.map((u) => u.email.toLowerCase()), ...extra])];
 }
 
-async function sendAll(to: string[], m: mail.Mail) {
-  for (const address of to) await sendEmail({ to: address, subject: m.subject, text: m.text });
+/** Order emails come from the sales desk (SALES_FROM); `null` sends from the usual EMAIL_FROM. */
+async function sendAll(to: string[], m: mail.Mail, from: string | null = SALES_FROM) {
+  for (const address of to) await sendEmail({ to: address, subject: m.subject, text: m.text, html: m.html, from: from ?? undefined });
 }
 
 async function send(orderId: string, notice: OrderNotice) {
@@ -57,6 +58,8 @@ async function send(orderId: string, notice: OrderNotice) {
   const o: mail.MailOrder = {
     orderNumber: order.orderNumber,
     fullName: order.fullName,
+    phone: order.phone,
+    email: order.email,
     link: `${SITE.url}/order/${order.orderNumber}?t=${orderToken(order.orderNumber, secret)}`,
     status: order.status as OrderStatus,
     fulfilment: order.fulfilment,
@@ -103,6 +106,7 @@ export function notifyBankChanged(before: BankDetails, afterBank: BankDetails, a
       await sendAll(
         owners.map((u) => u.email),
         mail.ownersBankChanged(before, afterBank, actorName, new Date()),
+        null, // a security alert, not a sales email: the usual sender
       );
     } catch (e) {
       console.error("[bank change email failed]", e instanceof Error ? e.message : e);

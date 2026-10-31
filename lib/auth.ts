@@ -3,6 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { after } from "next/server";
+import { passwordResetMail } from "./admin/emails";
 import { db } from "./db";
 import { sendEmail } from "./email";
 import { SITE } from "./site";
@@ -45,14 +46,7 @@ export const auth = betterAuth({
     sendResetPassword: async ({ user, url }) => {
       // Better Auth hands this promise to `after` (advanced.backgroundTasks below) instead of waiting for it, so the
       // reply's timing does not reveal whether the address has an account.
-      await sendEmail({
-        to: user.email,
-        subject: `Reset your ${SITE.shortName} password`,
-        text:
-          `Hello ${user.name},\n\nSomeone asked to reset the password for your ${SITE.shortName} staff account. ` +
-          `Open this link within one hour to choose a new password:\n\n${url}\n\n` +
-          `If you did not ask for this, ignore this email; your password stays the same.`,
-      });
+      await sendEmail({ to: user.email, ...passwordResetMail(user.name, url) });
     },
   },
   user: {
