@@ -1,4 +1,3 @@
-import { BotIdClient } from "botid/client";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
@@ -19,9 +18,6 @@ export default async function CheckoutPage() {
 
   return (
     <Section tone="page" className="py-10 sm:py-14">
-      {/* Bot check on placing an order: a bank-transfer order holds stock without paying anything up front, so bots
-          must not be able to fill the shop with fake orders. Loaded on this page only, to keep other pages light. */}
-      <BotIdClient protect={[{ path: "/checkout", method: "POST" }]} />
       <Container>
         <SectionHeader eyebrow="Checkout" title={cart.needsConfirmation ? "Send your order" : "Place your order"} />
         {!cart.ok ? (

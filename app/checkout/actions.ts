@@ -1,6 +1,5 @@
 "use server";
 
-import { checkBotId } from "botid/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -21,11 +20,6 @@ const MAX_OPEN_ORDERS = 3;
 export async function placeOrder(_prev: CheckoutState, formData: FormData): Promise<CheckoutState> {
   // Honeypot: a hidden field people never fill in.
   if (String(formData.get("website") ?? "") !== "") redirect("/");
-  // Vercel BotID (set up on the checkout page). Always passes in development.
-  const verification = await checkBotId();
-  if ("isBot" in verification && verification.isBot) {
-    return { error: "We could not place your order from this browser. Please reload the page and try again, or message us on WhatsApp." };
-  }
 
   const jar = await cookies();
   const lines = parseCart(jar.get(CART_COOKIE)?.value);
