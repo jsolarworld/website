@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { logAudit } from "@/lib/admin/audit";
 import { requireStaff } from "@/lib/admin/guard";
 import { planImport, type ImportContext, type ImportRow } from "@/lib/admin/product-import";
-import type { SpecField } from "@/lib/admin/product-form";
+import { DEFAULT_STOCK, type SpecField } from "@/lib/admin/product-form";
 import { db } from "@/lib/db";
 
 export interface ImportState {
@@ -80,7 +80,7 @@ export async function importProducts(_prev: ImportState, formData: FormData): Pr
           brandId: r.fields.brandId ?? null,
           priceNgn: r.fields.priceNgn ?? null,
           salePriceNgn: r.fields.salePriceNgn ?? null,
-          stock: r.fields.stock ?? 0,
+          stock: r.fields.stock ?? DEFAULT_STOCK,
           status: r.fields.status ?? "DRAFT",
           warranty: r.fields.warranty ?? null,
           description: r.fields.description ?? null,

@@ -23,7 +23,11 @@ interface FormLike {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function parseCheckoutForm(form: FormLike): CheckoutResult {
+/**
+ * `paystack` says whether card payment is switched on (decided on the server, never by the form): when it is off,
+ * a posted "PAYSTACK" is refused even though the form never shows it.
+ */
+export function parseCheckoutForm(form: FormLike, opts: { paystack: boolean } = { paystack: false }): CheckoutResult {
   const errors: Record<string, string> = {};
   const text = (n: string, max: number) => (typeof form.get(n) === "string" ? String(form.get(n)).trim().slice(0, max) : "");
 
@@ -52,8 +56,14 @@ export function parseCheckoutForm(form: FormLike): CheckoutResult {
     if (deliveryAddress.length < 5) errors.deliveryAddress = "Enter the street address";
   }
 
-  const method = form.get("method") === "BANK_TRANSFER" ? "BANK_TRANSFER" : form.get("method") === "PAYSTACK" ? "PAYSTACK" : null;
-  if (!method) errors.method = "Choose how you will pay";
+  // Bank transfer is the main method; with card payment off it is the only one.
+  const m = form.get("method");
+  let method: CheckoutInput["method"] | null = null;
+  if (m === "PAYSTACK") {
+    if (opts.paystack) method = "PAYSTACK";
+    else errors.method = "Card payment is not available right now. Please choose bank transfer";
+  } else if (m === "BANK_TRANSFER" || (!m && !opts.paystack)) method = "BANK_TRANSFER";
+  else errors.method = "Choose how you will pay";
 
   if (form.get("terms") !== "on") errors.terms = "Please accept the terms to place your order";
 

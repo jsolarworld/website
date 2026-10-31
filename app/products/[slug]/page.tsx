@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { Badge, Button, Card, CardBody, Container, Eyebrow, Input, Notice, Price, Section, SpecList, buttonClass } from "@/components/ui";
 import { addToCart } from "@/app/cart/actions";
 import { ProductGallery } from "@/components/product-gallery";
-import { canBuyOnline, effectivePrice, getProduct, stockStatus } from "@/lib/catalogue";
+import { effectivePrice, getProduct, orderMode, stockStatus } from "@/lib/catalogue";
 import { db } from "@/lib/db";
 import { coverOf } from "@/lib/media";
 import { SITE, formatNaira, jsonLd, whatsappLink } from "@/lib/site";
@@ -65,7 +65,9 @@ export default async function ProductPage({ params }: Props) {
   if (p.sku) specRows.push({ label: "SKU", value: p.sku });
 
   const url = `${SITE.url}/products/${p.slug}`;
-  const purchasable = canBuyOnline(p);
+  // On the shelf ("now"), or priced and available on request ("request": staff confirm it before the customer pays).
+  const mode = orderMode(p);
+  const purchasable = mode !== null;
   const photos = p.media.filter((m) => m.kind === "IMAGE").map((m) => m.url);
   const structured = [
     // Google treats a Product without an offer (and an offer without a price) as an error, so a
@@ -137,12 +139,15 @@ export default async function ProductPage({ params }: Props) {
                   <input type="hidden" name="productId" value={p.id} />
                   <label className="text-xs text-muted">
                     Quantity
-                    <Input type="number" name="quantity" min={1} max={Math.min(p.stock, 99)} defaultValue={1} className="mt-1 h-12 w-24" />
+                    <Input type="number" name="quantity" min={1} max={mode === "now" ? Math.min(p.stock, 99) : 99} defaultValue={1} className="mt-1 h-12 w-24" />
                   </label>
                   <Button type="submit" variant="primary" size="lg">
                     Add to cart
                   </Button>
                 </form>
+                {mode === "request" && (
+                  <p className="text-sm text-muted">Available on request: order it online and we confirm availability and today&apos;s price before you pay anything.</p>
+                )}
                 <div className="flex flex-wrap gap-3">
                   <a
                     className={buttonClass({ variant: "outline" })}

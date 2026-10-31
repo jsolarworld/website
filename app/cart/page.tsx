@@ -56,6 +56,7 @@ export default async function CartPage() {
                         {l.stock > 0 ? `Only ${l.stock} left` : "Out of stock"}
                       </Badge>
                     )}
+                    {l.available && l.mode === "request" && <p className="mt-1 text-xs text-muted">Available on request: we confirm it before you pay</p>}
                   </div>
                   <form action={updateCartLine} className="flex items-center gap-2">
                     <input type="hidden" name="productId" value={l.productId} />
@@ -81,8 +82,11 @@ export default async function CartPage() {
                   <Price amount={cart.subtotalNgn} size="lg" onChassis />
                 </div>
                 <p className="mt-3 text-sm text-on-chassis-muted">
-                  No VAT added. Delivery is arranged and paid separately: we confirm the transport cost with you before dispatch. Collect from our shop for free.
+                  No VAT added. Collect from our shop for free, or we agree the delivery cost with you on WhatsApp. You pay by bank transfer to our account.
                 </p>
+                {cart.needsConfirmation && (
+                  <p className="mt-2 text-sm text-on-chassis-muted">Some items are available on request: we confirm availability and price before you pay anything.</p>
+                )}
                 {cart.ok ? (
                   <Link href="/checkout" className={buttonClass({ variant: "primary", block: true, className: "mt-5" })}>
                     Checkout

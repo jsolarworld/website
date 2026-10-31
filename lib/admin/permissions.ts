@@ -8,6 +8,8 @@ export type Permission =
   | "packages:approve"
   | "orders:read"
   | "orders:write"
+  /** Record that money arrived in the bank account (or did not). The most fraud-sensitive action, so not sales reps. */
+  | "payments:confirm"
   | "leads:read"
   | "leads:write"
   | "delivery:write"
@@ -22,6 +24,7 @@ const ALL: Permission[] = [
   "packages:approve",
   "orders:read",
   "orders:write",
+  "payments:confirm",
   "leads:read",
   "leads:write",
   "delivery:write",
@@ -33,7 +36,7 @@ const ALL: Permission[] = [
 
 const MATRIX: Record<StaffRole, Permission[]> = {
   OWNER: ALL,
-  STORE_MANAGER: ["catalogue:read", "catalogue:write", "packages:approve", "orders:read", "orders:write", "delivery:write"],
+  STORE_MANAGER: ["catalogue:read", "catalogue:write", "packages:approve", "orders:read", "orders:write", "payments:confirm", "delivery:write"],
   SALES_REP: ["catalogue:read", "orders:read", "orders:write", "leads:read", "leads:write"],
   CONTENT_EDITOR: ["catalogue:read", "content:write"],
 };
@@ -41,6 +44,9 @@ const MATRIX: Record<StaffRole, Permission[]> = {
 export const isStaffRole = (r: unknown): r is StaffRole => STAFF_ROLES.includes(r as StaffRole);
 
 export const can = (role: StaffRole, permission: Permission) => MATRIX[role].includes(permission);
+
+/** The staff roles that hold a permission (e.g. who gets the "check the bank" email). */
+export const rolesWith = (permission: Permission): StaffRole[] => STAFF_ROLES.filter((r) => can(r, permission));
 
 export const ROLE_LABEL: Record<StaffRole, string> = {
   OWNER: "Owner",

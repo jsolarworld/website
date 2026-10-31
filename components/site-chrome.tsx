@@ -18,13 +18,15 @@ export function SiteChrome({
   floating: ReactNode;
   children: ReactNode;
 }) {
-  const inAdmin = usePathname().startsWith("/admin");
+  const path = usePathname();
+  // The admin brings its own chrome; an invoice is a document to print, so it has none.
+  const bare = path.startsWith("/admin") || /^\/order\/[^/]+\/invoice/.test(path);
   return (
     <>
-      {!inAdmin && header}
+      {!bare && header}
       <div className="flex flex-1 flex-col">{children}</div>
-      {!inAdmin && footer}
-      {!inAdmin && floating}
+      {!bare && footer}
+      {!bare && floating}
     </>
   );
 }

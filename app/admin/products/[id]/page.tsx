@@ -4,7 +4,7 @@ import { ProductForm, type ProductFormInitial } from "@/components/admin/product
 import { Container, Notice } from "@/components/ui";
 import { requireStaff } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/permissions";
-import type { SpecField } from "@/lib/admin/product-form";
+import { DEFAULT_STOCK, type SpecField } from "@/lib/admin/product-form";
 import { db } from "@/lib/db";
 
 export const metadata = { title: "Edit product" };
@@ -50,7 +50,8 @@ export default async function EditProductPage({ params, searchParams }: Props) {
     brandId: product?.brandId ?? "",
     priceNgn: s(product?.priceNgn),
     salePriceNgn: s(product?.salePriceNgn),
-    stock: product ? String(product.stock) : "0",
+    // New products start in stock and buyable (owner decision 2026-10-31).
+    stock: product ? String(product.stock) : String(DEFAULT_STOCK),
     lowStockThreshold: product ? String(product.lowStockThreshold) : "2",
     availableOnRequest: product?.availableOnRequest ?? false,
     warranty: product?.warranty ?? "",

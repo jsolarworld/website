@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseProductForm, type SpecField } from "./product-form";
+import { DEFAULT_STOCK, parseProductForm, type SpecField } from "./product-form";
 
 const template: SpecField[] = [
   { key: "ratedKva", label: "Rating", unit: "kVA" },
@@ -50,6 +50,13 @@ describe("parseProductForm", () => {
   it("rejects a sale price that is not lower", () => {
     const r = parseProductForm(form({ ...base, salePriceNgn: "1000000" }), template);
     expect(!r.ok && r.errors.salePriceNgn).toBeTruthy();
+  });
+
+  it("puts a product in stock when no count is typed, but keeps a typed 0", () => {
+    const blank = parseProductForm(form({ ...base, stock: "" }), template);
+    expect(blank.ok && blank.data.stock).toBe(DEFAULT_STOCK);
+    const zero = parseProductForm(form({ ...base, stock: "0" }), template);
+    expect(zero.ok && zero.data.stock).toBe(0);
   });
 
   it("rejects fractional, negative and absurd numbers", () => {

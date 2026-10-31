@@ -1,6 +1,13 @@
 import { MAX_MEDIA, isCloudinaryMedia, type MediaItem, type MediaKind } from "../media";
 import { slugify } from "../slug";
 
+/**
+ * Stock a product gets when nobody entered a count. Owner decision 2026-10-31: every product is in stock and can be
+ * bought online by default; staff lower it, or tick "available on request", where that is not true.
+ * Keep in step with the `stock` default in prisma/schema.prisma.
+ */
+export const DEFAULT_STOCK = 1000;
+
 /** What the admin product form submits, validated. Pure so it can be tested without a browser. */
 
 export interface SpecField {
@@ -111,7 +118,8 @@ export function parseProductForm(form: FormLike, specTemplate: SpecField[]): Par
     else if (salePriceNgn >= priceNgn) errors.salePriceNgn = "Sale price must be lower than the normal price";
   }
 
-  const stock = int("stock", 0, 100_000, "Stock") ?? 0;
+  // An empty box means "in stock" (DEFAULT_STOCK); only a typed 0 makes a product out of stock.
+  const stock = int("stock", 0, 100_000, "Stock", false) ?? DEFAULT_STOCK;
   const lowStockThreshold = int("lowStockThreshold", 0, 10_000, "Low-stock level", false) ?? 2;
 
   const datasheetUrl = text("datasheetUrl", 500);

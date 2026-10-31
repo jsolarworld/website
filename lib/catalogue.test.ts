@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./db", () => ({ db: {} }));
 
 describe("catalogue rules", async () => {
-  const { canBuyOnline, effectivePrice } = await import("./catalogue");
+  const { canBuyOnline, canOrderOnline, effectivePrice, orderMode } = await import("./catalogue");
 
   describe("effectivePrice", () => {
     it("is the sale price when there is one, else the normal price", () => {
@@ -31,6 +31,29 @@ describe("catalogue rules", async () => {
     it("checks the quantity asked for", () => {
       expect(canBuyOnline(inStock, 3)).toBe(true);
       expect(canBuyOnline(inStock, 4)).toBe(false);
+    });
+  });
+
+  describe("orderMode", () => {
+    const shelf = { priceNgn: 550_000, stock: 3, availableOnRequest: false };
+    const onRequest = { priceNgn: 550_000, stock: 0, availableOnRequest: true };
+
+    it("is 'now' for priced stock on the shelf", () => {
+      expect(orderMode(shelf)).toBe("now");
+      expect(orderMode(shelf, 4)).toBeNull();
+    });
+
+    it("is 'request' for a priced item available on request, whatever the stock count says", () => {
+      expect(orderMode(onRequest)).toBe("request");
+      expect(orderMode(onRequest, 50)).toBe("request");
+      expect(canOrderOnline(onRequest)).toBe(true);
+      expect(canBuyOnline(onRequest)).toBe(false);
+    });
+
+    it("is null with no price, or when out of stock and not on request", () => {
+      expect(orderMode({ ...onRequest, priceNgn: null })).toBeNull();
+      expect(orderMode({ ...shelf, stock: 0 })).toBeNull();
+      expect(canOrderOnline({ ...shelf, stock: 0 })).toBe(false);
     });
   });
 });

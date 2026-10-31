@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function DeliveryPage() {
   return (
-    <LegalPage title="Delivery and installation" updated="20 September 2026">
+    <LegalPage title="Delivery and installation" updated="31 October 2026">
       <section>
         <h2>Collect from our shop</h2>
         <p>
@@ -21,7 +21,7 @@ export default function DeliveryPage() {
       <section>
         <h2>Delivery</h2>
         <p>
-          We deliver to all 36 states of Nigeria. The buyer pays the transport cost unless we have quoted otherwise. We confirm the transport cost with you before dispatch, so you know it before anything leaves our shop. The price you pay online is for the goods only.
+          We deliver to all 36 states of Nigeria. The buyer pays the transport cost unless we have quoted otherwise. We agree the delivery cost with you on WhatsApp before dispatch, so you know it before anything leaves our shop. The price you pay online is for the goods only; once we agree the delivery cost, we add it to your order and you pay it to the same account.
         </p>
       </section>
 

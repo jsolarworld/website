@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { orderMode } from "@/lib/catalogue";
 import { db } from "@/lib/db";
 import { CART_COOKIE, addLine, parseCart, removeLine, serializeCart, setQuantity, type CartLine } from "@/lib/orders/cart";
 
@@ -23,12 +24,13 @@ async function writeCart(lines: CartLine[]) {
 export async function addToCart(formData: FormData) {
   const productId = String(formData.get("productId") ?? "");
   const quantity = Number(formData.get("quantity") ?? 1);
-  // Only products that can really be bought online go in the cart (the same rule as canBuyOnline).
+  // Only products that can be ordered online go in the cart: on the shelf, or priced and "available on request"
+  // (staff confirm those before the customer pays). The same rule as every "Add to cart" button: orderMode.
   const p = await db.product.findFirst({
-    where: { id: productId, status: "PUBLISHED", availableOnRequest: false, stock: { gt: 0 }, priceNgn: { not: null } },
-    select: { id: true },
+    where: { id: productId, status: "PUBLISHED" },
+    select: { id: true, priceNgn: true, stock: true, availableOnRequest: true },
   });
-  if (p) await writeCart(addLine(await readCart(), p.id, quantity));
+  if (p && orderMode(p)) await writeCart(addLine(await readCart(), p.id, quantity));
   redirect("/cart");
 }
 

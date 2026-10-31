@@ -160,7 +160,8 @@ model Product {
   /// Empty when the price is not published yet: the site shows "Price on request" and the product cannot be bought online.
   priceNgn           Int?
   salePriceNgn       Int?
-  stock              Int           @default(0)
+  /// In stock by default (DEFAULT_STOCK in lib/admin/product-form.ts, owner decision 2026-10-31).
+  stock              Int           @default(1000)
   lowStockThreshold  Int           @default(2)
   /// Show "available on request" instead of a stock count.
   availableOnRequest Boolean       @default(false)
@@ -335,6 +336,8 @@ model Setting {
 // ─── Orders and payments ─────────────────────────────────────────────────────
 
 enum OrderStatus {
+  /// Has items that are "available on request": staff confirm availability and price before the customer pays.
+  AWAITING_CONFIRMATION
   PENDING_PAYMENT
   PAID
   PROCESSING
@@ -357,12 +360,23 @@ enum PaymentMethod {
 }
 
 enum PaymentStatus {
+  /// Paystack: payment page opened, not verified yet.
   PENDING
-  /// Bank transfer: proof uploaded, staff have not yet confirmed funds.
+  /// Bank transfer: the customer says they sent it (with or without a receipt). Staff check the bank account.
+  REPORTED
+  /// Old name for REPORTED, written only before 2026-10-31. Treated as REPORTED; drop it in a later migration.
   PROOF_SUBMITTED
   CONFIRMED
+  /// Bank transfer: staff could not find the money in the bank account.
+  REJECTED
   FAILED
   REFUNDED
+}
+
+enum ChargeKind {
+  DELIVERY
+  INSTALLATION
+  OTHER
 }
 
 model Order {
@@ -383,12 +397,20 @@ model Order {
   deliveryAddress String?
   landmark        String?
   notes           String?
+  /// How the customer chose to pay at checkout. Bank transfer is the main method; Paystack only when switched on.
+  paymentMethod   PaymentMethod    @default(BANK_TRANSFER)
   subtotalNgn     Int
+  /// Sum of the DELIVERY charges (agreed with the customer on WhatsApp, added by staff).
   deliveryFeeNgn  Int              @default(0)
   taxNgn          Int              @default(0)
+  /// Items + charges + tax.
   totalNgn        Int
-  /// Unpaid orders expire and release held stock.
+  /// Sum of confirmed payments. What is still owed is totalNgn - amountPaidNgn.
+  amountPaidNgn   Int              @default(0)
+  /// Unpaid orders expire and release held stock. Null while staff confirm an order, and once any money is in.
   expiresAt       DateTime?
+  /// When staff confirmed availability and price of an order that had items "available on request".
+  confirmedAt     DateTime?
   paidAt          DateTime?
   termsAcceptedAt DateTime
   createdAt       DateTime         @default(now())
@@ -397,6 +419,7 @@ model Order {
   items    OrderItem[]
   payments Payment[]
   events   OrderEvent[]
+  charges  OrderCharge[]
   booking  ServiceBooking?
 
   @@index([status, createdAt])
@@ -414,6 +437,24 @@ model OrderItem {
   name         String
   unitPriceNgn Int
   quantity     Int
+  /// True while this line holds stock taken off the shelf (cancelling puts it back). "On request" lines never do.
+  reserved     Boolean @default(true)
+  /// The product was "available on request" when ordered: staff confirm it before the customer pays.
+  onRequest    Boolean @default(false)
+
+  @@index([orderId])
+}
+
+/// Something added to an order after checkout, e.g. the delivery cost agreed on WhatsApp. Raises what is owed.
+model OrderCharge {
+  id          String     @id @default(cuid())
+  orderId     String
+  order       Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind        ChargeKind
+  label       String
+  amountNgn   Int
+  createdById String?
+  createdAt   DateTime   @default(now())
 
   @@index([orderId])
 }
@@ -424,13 +465,25 @@ model Payment {
   order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
   method          PaymentMethod
   status          PaymentStatus @default(PENDING)
+  /// Paystack: the amount asked for. Bank transfer: the amount the customer says they sent.
   amountNgn       Int
   /// Paystack transaction reference. Unique so verifying twice can only ever confirm one payment.
   reference       String?       @unique
   /// Full Paystack verify response, kept for disputes.
   gatewayResponse Json?
-  /// Cloudinary URL of the uploaded transfer receipt.
+  /// Cloudinary URL of the uploaded transfer receipt (a photo or a PDF).
   proofUrl        String?
+  /// Bank transfer: the name on the account the money came from, as the customer or staff typed it.
+  payerName       String?
+  /// Bank transfer: when the customer pressed "I have made the transfer".
+  reportedAt      DateTime?
+  /// What actually arrived, as staff saw it in the bank app (Paystack: the verified amount). Counts toward the order.
+  receivedNgn     Int?
+  receivedAt      DateTime?
+  /// The bank's reference or session ID for the transfer. Unique, so one transfer can never pay for two orders.
+  bankReference   String?       @unique
+  /// Why staff could not find the transfer; shown to the customer.
+  rejectedReason  String?
   confirmedById   String?
   confirmedAt     DateTime?
   createdAt       DateTime      @default(now())

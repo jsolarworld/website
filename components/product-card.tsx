@@ -3,7 +3,7 @@ import Link from "next/link";
 import { addToCart } from "@/app/cart/actions";
 import { ProductPlaceholder } from "@/components/product-placeholder";
 import { Badge, Button, Price, buttonClass } from "@/components/ui";
-import { canBuyOnline, effectivePrice, stockStatus, type ProductCardData } from "@/lib/catalogue";
+import { effectivePrice, orderMode, stockStatus, type ProductCardData } from "@/lib/catalogue";
 import { coverOf } from "@/lib/media";
 
 const SIZES = "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw";
@@ -23,7 +23,8 @@ export function ProductCard({ product: p }: { product: ProductCardData }) {
   const price = effectivePrice(p);
   const was = price != null && p.priceNgn != null && price < p.priceNgn ? p.priceNgn : null;
   const percentOff = was != null && price != null ? Math.round(((was - price) / was) * 100) : 0;
-  const purchasable = canBuyOnline(p);
+  // "request" items go in the cart too; staff confirm availability and price before the customer pays.
+  const purchasable = orderMode(p) !== null;
 
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface transition-[border-color,box-shadow] duration-200 ease-out hover:border-line-strong hover:shadow-md focus-within:border-solar-300 focus-within:shadow-md">

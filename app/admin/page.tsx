@@ -4,8 +4,20 @@ import { requireStaff } from "@/lib/admin/guard";
 import { quoteGapIds } from "@/lib/admin/missing-service";
 import { can } from "@/lib/admin/permissions";
 import { db } from "@/lib/db";
+import { REPORTED_STATES } from "@/lib/orders/rules";
 
 export const metadata = { title: "Dashboard" };
+
+/** The money desk first: what customers say they paid, and orders waiting for staff to confirm availability. */
+async function orderWork(canOrders: boolean, canMoney: boolean) {
+  if (!canOrders) return null;
+  const [reported, toConfirm, unpaid] = await Promise.all([
+    canMoney ? db.payment.count({ where: { method: "BANK_TRANSFER", status: { in: [...REPORTED_STATES] } } }) : Promise.resolve(null),
+    db.order.count({ where: { status: "AWAITING_CONFIRMATION" } }),
+    db.order.count({ where: { status: "PENDING_PAYMENT" } }),
+  ]);
+  return { reported, toConfirm, unpaid };
+}
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ denied?: string }> }) {
   const staff = await requireStaff();
@@ -37,6 +49,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     can(staff.role, "leads:read") ? db.serviceBooking.count({ where: { status: "NEW" } }) : Promise.resolve(null),
   ]);
   const toFinish = gaps.filter((g) => g.count > 0);
+  const work = await orderWork(can(staff.role, "orders:read"), can(staff.role, "payments:confirm"));
 
   return (
     <Container className="py-10">
@@ -45,6 +58,37 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
         <Notice tone="warning" className="mt-6">
           Your role does not include that page.
         </Notice>
+      )}
+
+      {work && (
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          {work.reported !== null && (
+            <Card interactive className={work.reported > 0 ? "border-solar-400" : undefined}>
+              <CardBody>
+                <SpecFigure label="Transfers to check" value={work.reported} note="Customers say they paid: check the bank app" />
+                <Link href="/admin/payments" className="mt-3 inline-block text-sm text-navy-600 underline underline-offset-4 after:absolute after:inset-0">
+                  Check payments
+                </Link>
+              </CardBody>
+            </Card>
+          )}
+          <Card interactive className={work.toConfirm > 0 ? "border-navy-400" : undefined}>
+            <CardBody>
+              <SpecFigure label="Orders to confirm" value={work.toConfirm} note="Items on request: confirm availability and price" />
+              <Link href="/admin/orders?status=AWAITING_CONFIRMATION" className="mt-3 inline-block text-sm text-navy-600 underline underline-offset-4 after:absolute after:inset-0">
+                Show them
+              </Link>
+            </CardBody>
+          </Card>
+          <Card interactive>
+            <CardBody>
+              <SpecFigure label="Waiting for payment" value={work.unpaid} />
+              <Link href="/admin/orders?status=PENDING_PAYMENT" className="mt-3 inline-block text-sm text-navy-600 underline underline-offset-4 after:absolute after:inset-0">
+                Show them
+              </Link>
+            </CardBody>
+          </Card>
+        </div>
       )}
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

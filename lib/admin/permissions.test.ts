@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STAFF_ROLES, can, isStaffRole } from "./permissions";
+import { STAFF_ROLES, can, isStaffRole, rolesWith } from "./permissions";
 
 describe("permissions", () => {
   it("owner can do everything", () => {
@@ -19,6 +19,14 @@ describe("permissions", () => {
     expect(can("STORE_MANAGER", "packages:approve")).toBe(true);
     expect(can("SALES_REP", "packages:approve")).toBe(false);
     expect(can("CONTENT_EDITOR", "packages:approve")).toBe(false);
+  });
+
+  it("only owners and the store manager can say money arrived in the bank", () => {
+    expect(can("OWNER", "payments:confirm")).toBe(true);
+    expect(can("STORE_MANAGER", "payments:confirm")).toBe(true);
+    expect(can("SALES_REP", "payments:confirm")).toBe(false);
+    expect(can("CONTENT_EDITOR", "payments:confirm")).toBe(false);
+    expect(rolesWith("payments:confirm")).toEqual(["OWNER", "STORE_MANAGER"]);
   });
 
   it("sales reps work leads but cannot edit the catalogue", () => {

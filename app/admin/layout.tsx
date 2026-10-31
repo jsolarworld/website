@@ -13,6 +13,7 @@ const NAV: { href: string; label: string; needs: Permission }[] = [
   { href: "/admin", label: "Dashboard", needs: "catalogue:read" },
   { href: "/admin/products", label: "Products", needs: "catalogue:read" },
   { href: "/admin/orders", label: "Orders", needs: "orders:read" },
+  { href: "/admin/payments", label: "Payments", needs: "payments:confirm" },
   { href: "/admin/leads", label: "Leads & quotes", needs: "leads:read" },
   { href: "/admin/bookings", label: "Bookings", needs: "leads:read" },
   { href: "/admin/posts", label: "Blog", needs: "content:write" },

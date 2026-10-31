@@ -34,6 +34,23 @@ describe("parseCheckoutForm", () => {
     expect(parseCheckoutForm(form({ ...pickup, fullName: "Al" })).ok).toBe(false);
   });
 
+  it("refuses card payment unless the server says it is switched on", () => {
+    const card = { ...pickup, method: "PAYSTACK" };
+    const off = parseCheckoutForm(form(card));
+    expect(!off.ok && off.errors.method).toMatch(/bank transfer/);
+    expect(parseCheckoutForm(form(card), { paystack: false }).ok).toBe(false);
+    const on = parseCheckoutForm(form(card), { paystack: true });
+    expect(on.ok && on.data.method).toBe("PAYSTACK");
+  });
+
+  it("uses bank transfer when card payment is off and no method was posted", () => {
+    const noMethod = Object.fromEntries(Object.entries(pickup).filter(([k]) => k !== "method"));
+    const r = parseCheckoutForm(form(noMethod));
+    expect(r.ok && r.data.method).toBe("BANK_TRANSFER");
+    // With card payment on, the customer must choose.
+    expect(parseCheckoutForm(form(noMethod), { paystack: true }).ok).toBe(false);
+  });
+
   it("treats an unknown fulfilment as pickup rather than trusting it", () => {
     const r = parseCheckoutForm(form({ ...pickup, fulfilment: "DRONE" }));
     expect(r.ok && r.data.fulfilment).toBe("PICKUP");

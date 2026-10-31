@@ -4,16 +4,20 @@ import { redirect } from "next/navigation";
 import { requestOrigin } from "@/lib/orders/origin";
 import { normalizeOrderNumber } from "@/lib/orders/rules";
 import { findOrderForCustomer, getOrderByNumber, startPaystackPayment, tokenFor, tokenOk } from "@/lib/orders/service";
+import { paystackAvailable } from "@/lib/settings";
 
-/** Open a fresh Paystack payment for an unpaid order (the first attempt failed, or the customer left). */
+/** Open a fresh Paystack payment for an unpaid order (the first attempt failed, the customer left, or prefers card). */
 export async function retryPayment(formData: FormData) {
   const orderNumber = normalizeOrderNumber(String(formData.get("orderNumber") ?? ""));
   const token = String(formData.get("token") ?? "");
   // The link token is the customer's proof that this is their order.
   if (!tokenOk(orderNumber, token)) redirect("/track-order");
+  const back = `/order/${orderNumber}?t=${encodeURIComponent(token)}`;
+  // Card payment can be switched off at any time: the button may be on a page loaded before that.
+  if (!(await paystackAvailable())) redirect(`${back}&pay=off#pay`);
 
   const order = await getOrderByNumber(orderNumber);
-  if (!order || order.status !== "PENDING_PAYMENT") redirect(`/order/${orderNumber}?t=${token}`);
+  if (!order || order.status !== "PENDING_PAYMENT") redirect(back);
 
   let url: string | null = null;
   try {
@@ -21,7 +25,7 @@ export async function retryPayment(formData: FormData) {
   } catch (e) {
     console.error("retryPayment failed", e);
   }
-  redirect(url ?? `/order/${orderNumber}?t=${token}&pay=failed`);
+  redirect(url ?? `${back}&pay=failed#pay`);
 }
 
 export interface TrackState {

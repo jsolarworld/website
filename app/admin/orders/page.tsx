@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge, Container, EmptyState } from "@/components/ui";
 import { requireStaff } from "@/lib/admin/guard";
 import { db } from "@/lib/db";
-import { STATUS_LABEL, type OrderStatus } from "@/lib/orders/rules";
+import { REPORTED_STATES, STATUS_LABEL, STATUS_TONE, type OrderStatus } from "@/lib/orders/rules";
 import { expireStaleOrders } from "@/lib/orders/service";
 import { formatNaira } from "@/lib/site";
 import type { Prisma } from "@/generated/prisma/client";
@@ -10,16 +10,6 @@ import type { Prisma } from "@/generated/prisma/client";
 export const metadata = { title: "Orders" };
 
 const STATUSES = Object.keys(STATUS_LABEL) as OrderStatus[];
-const TONE: Record<OrderStatus, "solar" | "positive" | "brand" | "danger" | "neutral"> = {
-  PENDING_PAYMENT: "solar",
-  PAID: "positive",
-  PROCESSING: "brand",
-  READY_FOR_PICKUP: "positive",
-  OUT_FOR_DELIVERY: "brand",
-  COMPLETED: "positive",
-  CANCELLED: "danger",
-  REFUNDED: "neutral",
-};
 const fmt = new Intl.DateTimeFormat("en-NG", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
 
 export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
@@ -32,21 +22,34 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     ...(filter ? { status: filter } : {}),
     ...(q ? { OR: [{ orderNumber: { contains: q.toUpperCase() } }, { fullName: { contains: q, mode: "insensitive" } }, { phone: { contains: q.replace(/\D/g, "").slice(-10) || "x" } }, { email: { contains: q, mode: "insensitive" } }] } : {}),
   };
-  const [orders, waiting] = await Promise.all([
-    db.order.findMany({ where, include: { payments: { orderBy: { createdAt: "desc" }, take: 1 } }, orderBy: { createdAt: "desc" }, take: 100 }),
-    db.payment.count({ where: { method: "BANK_TRANSFER", status: "PROOF_SUBMITTED", order: { status: "PENDING_PAYMENT" } } }),
+  const [orders, reported, toConfirm] = await Promise.all([
+    db.order.findMany({ where, include: { payments: { where: { status: { in: [...REPORTED_STATES] } }, select: { id: true } } }, orderBy: { createdAt: "desc" }, take: 100 }),
+    db.payment.count({ where: { method: "BANK_TRANSFER", status: { in: [...REPORTED_STATES] } } }),
+    db.order.count({ where: { status: "AWAITING_CONFIRMATION" } }),
   ]);
 
   return (
     <Container className="py-8">
       <h1 className="text-display-3">Orders</h1>
-      {waiting > 0 && (
-        <p className="mt-3 rounded-md bg-solar-50 px-4 py-3 text-sm text-solar-900">
-          <strong>{waiting}</strong> bank transfer{waiting === 1 ? "" : "s"} with a receipt waiting for you to check the bank account.{" "}
-          <Link href="/admin/orders?status=PENDING_PAYMENT" className="underline">
-            Show unpaid orders
-          </Link>
-        </p>
+      {(reported > 0 || toConfirm > 0) && (
+        <div className="mt-3 space-y-2">
+          {reported > 0 && (
+            <p className="rounded-md bg-solar-50 px-4 py-3 text-sm text-solar-900">
+              <strong>{reported}</strong> transfer{reported === 1 ? "" : "s"} reported by customers, waiting for you to check the bank account.{" "}
+              <Link href="/admin/payments" className="underline">
+                Check payments
+              </Link>
+            </p>
+          )}
+          {toConfirm > 0 && (
+            <p className="rounded-md bg-navy-50 px-4 py-3 text-sm text-navy-900">
+              <strong>{toConfirm}</strong> order{toConfirm === 1 ? "" : "s"} with items on request, waiting for you to confirm availability and price.{" "}
+              <Link href="/admin/orders?status=AWAITING_CONFIRMATION" className="underline">
+                Show them
+              </Link>
+            </p>
+          )}
+        </div>
       )}
 
       <form method="get" className="mt-5 flex flex-wrap gap-2">
@@ -76,13 +79,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 <th className="px-4 py-3 font-medium">Order</th>
                 <th className="px-4 py-3 font-medium">Customer</th>
                 <th className="px-4 py-3 text-right font-medium">Total</th>
-                <th className="px-4 py-3 font-medium">Payment</th>
+                <th className="px-4 py-3 font-medium">Money</th>
                 <th className="px-4 py-3 font-medium">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
               {orders.map((o) => {
-                const pay = o.payments[0];
+                const owed = o.totalNgn - o.amountPaidNgn;
                 return (
                   <tr key={o.id} className="hover:bg-sunken">
                     <td className="px-4 py-3">
@@ -97,10 +100,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     </td>
                     <td className="numeric px-4 py-3 text-right">{formatNaira(o.totalNgn)}</td>
                     <td className="px-4 py-3 text-muted">
-                      {pay ? `${pay.method === "PAYSTACK" ? "Paystack" : "Transfer"} · ${pay.status === "PROOF_SUBMITTED" ? "receipt uploaded" : pay.status.toLowerCase()}` : "-"}
+                      {o.payments.length > 0 ? (
+                        <span className="font-medium text-solar-800">Check the bank</span>
+                      ) : o.amountPaidNgn === 0 ? (
+                        o.paymentMethod === "PAYSTACK" ? "Card, unpaid" : "Transfer, unpaid"
+                      ) : owed > 0 ? (
+                        `Paid ${formatNaira(o.amountPaidNgn)}, ${formatNaira(owed)} owed`
+                      ) : (
+                        "Paid in full"
+                      )}
                     </td>
                     <td className="px-4 py-3">
-                      <Badge tone={TONE[o.status as OrderStatus]}>{STATUS_LABEL[o.status as OrderStatus]}</Badge>
+                      <Badge tone={STATUS_TONE[o.status as OrderStatus]}>{STATUS_LABEL[o.status as OrderStatus]}</Badge>
                     </td>
                   </tr>
                 );

@@ -1,3 +1,4 @@
+import { withBotId } from "botid/next/config";
 import type { NextConfig } from "next";
 
 // Product images live on Cloudinary; the cloud name comes from CLOUDINARY_URL (cloudinary://key:secret@cloud).
@@ -13,4 +14,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Vercel BotID (the proxy routes its checkout check needs). The client part is mounted on /checkout only.
+export default withBotId(nextConfig);

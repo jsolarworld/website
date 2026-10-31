@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of sale" updated="20 September 2026">
+    <LegalPage title="Terms of sale" updated="31 October 2026">
       <section>
         <h2>Who we are</h2>
         <p>
@@ -29,15 +29,22 @@ export default function TermsPage() {
         <p>
           When you place an order, we reserve the items for you for a limited time, shown on your order page, while you pay. If payment is not confirmed in that time, the order is cancelled and the items are released for sale. An order is accepted when we have confirmed your payment.
         </p>
+        <p>
+          Some items are available on request. For an order that includes them, we first confirm that we can supply them and the price, then send you the amount to pay. You pay nothing
+          before that, and you can decline if the price has changed.
+        </p>
       </section>
 
       <section>
         <h2>How you can pay</h2>
         <ul>
-          <li>Online through Paystack (card, bank transfer or USSD). We confirm your payment directly with Paystack.</li>
-          <li>By bank transfer to our account, shown on your order page. Upload your receipt, and we mark the order as paid once the money is in our account.</li>
+          <li>
+            By bank transfer to our business account, shown on your order page and in your order email. Use your order number as the narration, then tell us on your order page that you
+            have paid. Your order is paid once we see the money in our account; a receipt alone is not proof of payment. You may pay in more than one transfer.
+          </li>
+          <li>Where we offer it, by card through Paystack. We confirm the payment directly with Paystack, and we never see or store your card details.</li>
         </ul>
-        <p>We never see or store your card details.</p>
+        <p>Our account number does not change. We never ask you to pay into a different account by WhatsApp, phone or email. If anyone does, do not pay, and call us.</p>
       </section>
 
       <section>

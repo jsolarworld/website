@@ -2,7 +2,88 @@ import { randomInt } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { addLine, cartCount, parseCart, removeLine, serializeCart, setQuantity } from "./cart";
 import { evaluateVerification } from "./paystack";
-import { canTransition, makeOrderNumber, nextStatuses, normalizeOrderNumber, orderToken, orderTotals, toKobo, verifyOrderToken } from "./rules";
+import {
+  applyPayment,
+  canTransition,
+  holdAfterReport,
+  isExpired,
+  isReported,
+  makeOrderNumber,
+  nextStatuses,
+  normalizeOrderNumber,
+  orderMoney,
+  orderToken,
+  orderTotals,
+  toKobo,
+  verifyOrderToken,
+} from "./rules";
+
+describe("orderMoney", () => {
+  const items = [{ unitPriceNgn: 1_000_000, quantity: 1 }, { unitPriceNgn: 25_000, quantity: 4 }];
+
+  it("adds charges to the items and keeps delivery apart for reporting", () => {
+    const m = orderMoney(items, [{ kind: "DELIVERY", amountNgn: 35_000 }, { kind: "INSTALLATION", amountNgn: 80_000 }], 0);
+    expect(m).toEqual({ subtotalNgn: 1_100_000, chargesNgn: 115_000, deliveryFeeNgn: 35_000, taxNgn: 0, totalNgn: 1_215_000, paidNgn: 0, balanceNgn: 1_215_000 });
+  });
+
+  it("subtracts what was paid, and goes negative when overpaid", () => {
+    expect(orderMoney(items, [], 600_000).balanceNgn).toBe(500_000);
+    expect(orderMoney(items, [], 1_150_000).balanceNgn).toBe(-50_000);
+  });
+});
+
+describe("applyPayment", () => {
+  const order = (status: Parameters<typeof applyPayment>[0]["status"], amountPaidNgn = 0) => ({ status, totalNgn: 1_000_000, amountPaidNgn });
+
+  it("pays an order when the money covers it, including in several transfers", () => {
+    expect(applyPayment(order("PENDING_PAYMENT"), 1_000_000)).toMatchObject({ outcome: "paid", balanceNgn: 0, overpaidNgn: 0 });
+    expect(applyPayment(order("PENDING_PAYMENT"), 400_000)).toMatchObject({ outcome: "part", paidNgn: 400_000, balanceNgn: 600_000 });
+    expect(applyPayment(order("PENDING_PAYMENT", 400_000), 600_000)).toMatchObject({ outcome: "paid", paidNgn: 1_000_000 });
+  });
+
+  it("reports an overpayment instead of hiding it", () => {
+    expect(applyPayment(order("PENDING_PAYMENT"), 1_050_000)).toMatchObject({ outcome: "paid", overpaidNgn: 50_000 });
+  });
+
+  it("only records money on an order already paid or further along (e.g. a delivery charge added later)", () => {
+    expect(applyPayment(order("PAID", 1_000_000), 30_000).outcome).toBe("recorded");
+    expect(applyPayment(order("OUT_FOR_DELIVERY", 970_000), 30_000)).toMatchObject({ outcome: "recorded", balanceNgn: 0 });
+  });
+
+  it("separates late money that covers a cancelled order from money that does not", () => {
+    expect(applyPayment(order("CANCELLED"), 1_000_000).outcome).toBe("late");
+    expect(applyPayment(order("CANCELLED"), 300_000).outcome).toBe("late-part");
+  });
+});
+
+describe("expiry", () => {
+  const now = new Date("2026-10-31T12:00:00Z");
+  const past = new Date("2026-10-31T11:00:00Z");
+
+  it("expires an unpaid order whose hold ran out, and nothing else", () => {
+    expect(isExpired({ status: "PENDING_PAYMENT", expiresAt: past, amountPaidNgn: 0 }, now)).toBe(true);
+    expect(isExpired({ status: "PENDING_PAYMENT", expiresAt: new Date("2026-10-31T13:00:00Z"), amountPaidNgn: 0 }, now)).toBe(false);
+    expect(isExpired({ status: "PENDING_PAYMENT", expiresAt: null, amountPaidNgn: 0 }, now)).toBe(false);
+    expect(isExpired({ status: "AWAITING_CONFIRMATION", expiresAt: past, amountPaidNgn: 0 }, now)).toBe(false);
+  });
+
+  it("never expires an order with money in", () => {
+    expect(isExpired({ status: "PENDING_PAYMENT", expiresAt: past, amountPaidNgn: 1 }, now)).toBe(false);
+  });
+
+  it("stretches the hold when a transfer is reported, but never shortens it", () => {
+    expect(holdAfterReport(past, now, 72)).toEqual(new Date("2026-11-03T12:00:00Z"));
+    const later = new Date("2026-11-10T00:00:00Z");
+    expect(holdAfterReport(later, now, 72)).toEqual(later);
+    expect(holdAfterReport(null, now, 1)).toEqual(new Date("2026-10-31T13:00:00Z"));
+  });
+
+  it("treats the old receipt status as a reported transfer", () => {
+    expect(isReported("REPORTED")).toBe(true);
+    expect(isReported("PROOF_SUBMITTED")).toBe(true);
+    expect(isReported("PENDING")).toBe(false);
+  });
+});
 
 describe("cart", () => {
   it("round-trips and ignores hostile input", () => {
@@ -73,6 +154,12 @@ describe("status machine", () => {
   it("only lets an unpaid order be cancelled, never marked paid by hand", () => {
     expect(nextStatuses("PENDING_PAYMENT")).toEqual(["CANCELLED"]);
     expect(canTransition("PENDING_PAYMENT", "PAID")).toBe(false);
+  });
+
+  it("moves an order waiting for confirmation on only through the confirm form", () => {
+    expect(nextStatuses("AWAITING_CONFIRMATION")).toEqual(["CANCELLED"]);
+    expect(canTransition("AWAITING_CONFIRMATION", "PENDING_PAYMENT")).toBe(false);
+    expect(canTransition("AWAITING_CONFIRMATION", "PAID")).toBe(false);
   });
 
   it("follows the fulfilment path and locks final states", () => {

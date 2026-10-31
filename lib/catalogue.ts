@@ -90,6 +90,21 @@ export function stockStatus(p: { stock: number; lowStockThreshold: number; avail
 /** What the customer pays (the sale price when there is one), or null when no price has been set yet. */
 export const effectivePrice = (p: { priceNgn: number | null; salePriceNgn: number | null }) => (p.priceNgn == null ? null : (p.salePriceNgn ?? p.priceNgn));
 
-/** Only a priced, in-stock product that is not "on request" can go in the cart. */
-export const canBuyOnline = (p: { priceNgn: number | null; stock: number; availableOnRequest: boolean }, quantity = 1) =>
-  p.priceNgn != null && !p.availableOnRequest && p.stock >= quantity;
+type Orderable = { priceNgn: number | null; stock: number; availableOnRequest: boolean };
+
+/**
+ * How a product can be ordered online, or null when it cannot (no price yet, or out of stock):
+ * "now" = on the shelf, the customer pays straight away; "request" = "available on request", so staff confirm
+ * availability and price before the customer pays. The one rule behind every "Add to cart".
+ */
+export function orderMode(p: Orderable, quantity = 1): "now" | "request" | null {
+  if (p.priceNgn == null) return null;
+  if (p.availableOnRequest) return "request";
+  return p.stock >= quantity ? "now" : null;
+}
+
+/** On the shelf and priced: the customer can pay for it straight away. */
+export const canBuyOnline = (p: Orderable, quantity = 1) => orderMode(p, quantity) === "now";
+
+/** Can go in the cart at all: on the shelf, or priced and "available on request" (confirmed before payment). */
+export const canOrderOnline = (p: Orderable, quantity = 1) => orderMode(p, quantity) !== null;

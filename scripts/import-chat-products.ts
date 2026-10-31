@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { DEFAULT_STOCK } from "../lib/admin/product-form";
 import { UPLOAD_FOLDER, parseCloudinaryUrl, signParams } from "../lib/cloudinary";
 import { db } from "../lib/db";
 import { isCloudinaryMedia, type MediaKind } from "../lib/media";
@@ -12,8 +13,8 @@ import { BRAND_RENAMES, CHAT_ADDITIONS, CHAT_PRODUCTS, type ChatMedia, type Chat
 //        add --priced-only           to leave out products that have no price yet
 //
 // Safe to run again: a product whose web address already exists (or once existed and was renamed) is skipped and
-// never overwritten, and a file already uploaded is reused. Every product arrives as "available on request" with
-// no stock count, so nothing can be bought online until staff enter the stock.
+// never overwritten, and a file already uploaded is reused. Every product arrives in stock (DEFAULT_STOCK), so a priced
+// one can be bought online at once (owner decision 2026-10-31); an unpriced one shows "Price on request".
 //
 // CHAT_ADDITIONS are later photos for products already on the site: a photo is added once, after the ones the
 // product has, and a description is filled in only while the product has none.
@@ -211,8 +212,8 @@ async function main() {
             categoryId: categoryBySlug.get(p.category)!.id,
             brandId: p.brand ? brandIds.get(p.brand)! : null,
             priceNgn: p.priceNgn,
-            stock: 0,
-            availableOnRequest: true,
+            stock: DEFAULT_STOCK,
+            availableOnRequest: false,
             specs: p.specs ?? {},
             status: p.status ?? "PUBLISHED",
             media: { create: media },
