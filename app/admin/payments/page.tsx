@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, CardBody, Container, EmptyState, Eyebrow } from "@/components/ui";
+import { Card, CardBody, Container, EmptyState, Eyebrow, statusAccent } from "@/components/ui";
 import { requireStaff } from "@/lib/admin/guard";
 import { receiptPreviewUrl } from "@/lib/cloudinary";
 import { db } from "@/lib/db";
@@ -55,7 +55,7 @@ export default async function PaymentsPage() {
           <ul className="mt-3 grid gap-3">
             {reported.map((p) => (
               <li key={p.id}>
-                <Card interactive>
+                <Card interactive className={statusAccent(p.order.status === "CANCELLED" ? "danger" : "warning")}>
                   <CardBody className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <p className="text-lg font-semibold text-strong">
@@ -67,7 +67,7 @@ export default async function PaymentsPage() {
                       <p className="text-sm text-muted">
                         Told us {fmt.format(p.reportedAt ?? p.createdAt)} · waiting {waited(p.reportedAt ?? p.createdAt)}
                         {p.proofUrl ? " · receipt attached" : ""}
-                        {p.order.status === "CANCELLED" ? " · ORDER WAS CANCELLED" : ""}
+                        {p.order.status === "CANCELLED" ? <strong className="text-alert-700"> · ORDER WAS CANCELLED</strong> : ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-4">
@@ -105,7 +105,7 @@ export default async function PaymentsPage() {
               <tbody className="divide-y divide-line">
                 {waiting.map((o) => (
                   <tr key={o.id} className="hover:bg-sunken">
-                    <td className="px-4 py-3">
+                    <td className={`px-4 py-3 ${statusAccent("warning")}`}>
                       <Link href={`/admin/orders/${o.id}`} className="font-mono text-xs font-semibold text-navy-700 hover:underline">
                         {o.orderNumber}
                       </Link>

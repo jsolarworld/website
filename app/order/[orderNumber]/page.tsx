@@ -5,7 +5,8 @@ import { retryPayment } from "@/app/order/actions";
 import { AutoRefresh } from "@/components/order/auto-refresh";
 import { CopyButton } from "@/components/order/copy-button";
 import { ReportTransfer } from "@/components/order/report-transfer";
-import { Badge, Button, Card, CardBody, Container, Eyebrow, Notice, Panel, Price, Section, buttonClass } from "@/components/ui";
+import { OrderStatusBand } from "@/components/order/order-status";
+import { Button, Card, CardBody, Container, Eyebrow, Notice, Panel, Price, Section, StatusDot, buttonClass, statusAccent, statusInk } from "@/components/ui";
 import { OPEN_FOR_CHARGES, STATUS_LABEL, STATUS_TONE, isReported, normalizeOrderNumber, type OrderStatus } from "@/lib/orders/rules";
 import { getOrderByNumber, invoicePath, reconcileOrder, tokenOk } from "@/lib/orders/service";
 import { getBank, paystackAvailable } from "@/lib/settings";
@@ -57,6 +58,30 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const waiting = status === "AWAITING_CONFIRMATION" || status === "PENDING_PAYMENT" || reported.length > 0;
   const notice = report ? REPORT_NOTICE[report] : undefined;
 
+  // One or two lines under the coloured status band: what this state means for the customer, and what to do.
+  const stillOwed = owing && status !== "PENDING_PAYMENT" ? ` ${formatNaira(balance)} is still to pay (see below).` : "";
+  const payBy = order.expiresAt ? ` before ${fmt.format(order.expiresAt)}` : "";
+  const hint: Record<OrderStatus, string> = {
+    AWAITING_CONFIRMATION: "We are checking that we have everything, and the price. Please do not pay yet: we will send you the amount and our account number.",
+    PENDING_PAYMENT:
+      reported.length > 0
+        ? "We are checking our bank account for your transfer. Your items stay reserved meanwhile."
+        : `Pay ${formatNaira(balance)} ${cardFirst ? "by card or bank transfer" : "by bank transfer"}${payBy} to keep your items.`,
+    PAID: `Payment received. We will prepare your order and tell you when it is ready.${stillOwed}`,
+    PROCESSING: `We are preparing your order.${stillOwed}`,
+    READY_FOR_PICKUP:
+      order.fulfilment === "PICKUP" ? `Your order is ready. Collect it from ${SITE.address}. Bring your order number.${stillOwed}` : `Your order is ready to go out.${stillOwed}`,
+    OUT_FOR_DELIVERY: `Your order is on its way.${stillOwed}`,
+    COMPLETED: "Order complete. Thank you for buying from us. Keep your receipt: it is your proof of purchase.",
+    CANCELLED:
+      order.amountPaidNgn > 0
+        ? `This order was cancelled. We have received ${formatNaira(order.amountPaidNgn)} from you and will contact you about it.`
+        : reported.length > 0
+          ? "This order was cancelled. We are checking our bank account for the transfer you told us about, and will contact you."
+          : "This order was cancelled. If you had already paid, tell us below and we will sort it out.",
+    REFUNDED: "This order was refunded. If the money has not reached you, please call us.",
+  };
+
   const title =
     status === "AWAITING_CONFIRMATION"
       ? "Thank you. We are checking your order."
@@ -72,14 +97,14 @@ export default async function OrderPage({ params, searchParams }: Props) {
     <Section tone="page" className="py-10 sm:py-14">
       {waiting && <AutoRefresh />}
       <Container className="max-w-3xl">
-        <Eyebrow className="text-solar-700">Order {order.orderNumber}</Eyebrow>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <h1 className="text-display-3">{title}</h1>
-          <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
-        </div>
+        <Eyebrow>Order {order.orderNumber}</Eyebrow>
+        <h1 className="mt-2 text-display-3">{title}</h1>
         <p className="mt-2 text-sm text-muted">
           Placed {fmt.format(order.createdAt)}. We also emailed you this page&apos;s link: it is how you come back to your order.
         </p>
+        <OrderStatusBand status={status} className="mt-6">
+          {hint[status]}
+        </OrderStatusBand>
 
         {pay === "failed" && (
           <Notice tone="warning" title="We could not open the card payment page" className="mt-6">
@@ -98,12 +123,11 @@ export default async function OrderPage({ params, searchParams }: Props) {
         )}
 
         {status === "AWAITING_CONFIRMATION" && (
-          <Card className="mt-6">
+          <Card className={`mt-4 ${statusAccent("brand")}`}>
             <CardBody className="space-y-3">
-              <h2 className="text-title">We are checking availability and prices</h2>
               <p className="text-sm text-muted">
-                Some items are available on request. We confirm that we have everything and the price, usually within a few hours ({SITE.hours}). Then this page and your email show
-                the amount and our account number. <strong className="text-strong">Please do not pay anything before that.</strong>
+                Some items are available on request. We usually confirm within a few hours ({SITE.hours}). Then this page and your email show the amount and our account
+                number.
               </p>
               <a href={help} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: "outline" })}>
                 Ask us on WhatsApp
@@ -119,7 +143,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
         )}
 
         {reported.length > 0 && (
-          <Card className="mt-6">
+          <Card className={`mt-6 ${statusAccent("warning")}`}>
             <CardBody className="space-y-4">
               <h2 className="text-title">We are checking your transfer{reported.length > 1 ? "s" : ""}</h2>
               <ul className="space-y-3 text-sm">
@@ -244,7 +268,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
           </Card>
         )}
 
-        {status === "CANCELLED" && order.amountPaidNgn === 0 && (
+        {status === "CANCELLED" && order.amountPaidNgn === 0 && reported.length === 0 && (
           <Card className="mt-6">
             <CardBody className="space-y-4">
               <h2 className="text-title">Already transferred the money?</h2>
@@ -255,7 +279,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
         )}
 
         {received.length > 0 && (
-          <Card className="mt-6">
+          <Card className={`mt-6 ${statusAccent("positive")}`}>
             <CardBody>
               <h2 className="text-title">Payments received</h2>
               <ul className="mt-3 divide-y divide-line text-sm">
@@ -303,7 +327,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
                     <span>Paid</span>
                     <span className="numeric">{formatNaira(order.amountPaidNgn)}</span>
                   </div>
-                  <div className="flex justify-between text-sm font-semibold">
+                  <div className={`flex justify-between text-sm font-semibold ${owing ? statusInk("warning") : ""}`}>
                     <span>{balance >= 0 ? "Still to pay" : "Overpaid"}</span>
                     <span className="numeric">{formatNaira(Math.abs(balance))}</span>
                   </div>
@@ -341,7 +365,8 @@ export default async function OrderPage({ params, searchParams }: Props) {
               {order.events
                 .filter((e) => e.from !== e.to)
                 .map((e) => (
-                  <li key={e.id} className="flex gap-3">
+                  <li key={e.id} className="flex items-center gap-3">
+                    <StatusDot tone={STATUS_TONE[e.to as OrderStatus]} />
                     <span className="numeric w-40 shrink-0 text-muted">{fmt.format(e.createdAt)}</span>
                     <span>{STATUS_LABEL[e.to as OrderStatus]}</span>
                   </li>

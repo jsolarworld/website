@@ -26,3 +26,6 @@ export type { FieldChildProps, FieldProps } from "./field";
 
 export { EmptyState, Notice, Skeleton } from "./feedback";
 export type { NoticeTone } from "./feedback";
+
+export { StatusBand, StatusDot, StatusIcon, StatusStamp, printColours, statusAccent, statusFill, statusInk } from "./status";
+export type { StatusBandProps, StatusIconName, StatusTone } from "./status";

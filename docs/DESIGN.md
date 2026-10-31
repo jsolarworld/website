@@ -13,6 +13,12 @@ heavy-duty, warm where it counts. Three roles, and nothing plays two of them:
 | **Energy** | solar gold | The primary action. One per view. |
 | **Status** | grid green / ember / alert | In stock, on sale, failed. Signal only, never decoration. |
 
+Order and payment states use the same signal colours, one per state, on the order page, the invoice
+and receipt and the admin (`STATUS_TONE` / `PAYMENT_TONE` in `lib/orders/rules.ts`, drawn by
+`components/ui/status.tsx`): navy = we are working on it, ember = the customer must pay or staff must
+check the bank, green = done or money in, red = cancelled or not found, slate = closed. Gold is never
+a status. Samples at `/design#order-status`.
+
 The public header is the one exception to navy structure: it is the **masthead**, the pale blue the
 company logo sits on (`bg-masthead`, with `text-on-masthead`, `text-on-masthead-muted` and
 `border-line-on-masthead`), so the logo's navy lettering shows without a tile behind it.

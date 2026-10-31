@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, CardBody, Container, Eyebrow, Notice, SpecFigure, buttonClass } from "@/components/ui";
+import { Card, CardBody, Container, Eyebrow, Notice, SpecFigure, buttonClass, statusAccent } from "@/components/ui";
 import { requireStaff } from "@/lib/admin/guard";
 import { quoteGapIds } from "@/lib/admin/missing-service";
 import { can } from "@/lib/admin/permissions";
@@ -63,7 +63,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
       {work && (
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           {work.reported !== null && (
-            <Card interactive className={work.reported > 0 ? "border-solar-400" : undefined}>
+            <Card interactive className={work.reported > 0 ? statusAccent("warning") : undefined}>
               <CardBody>
                 <SpecFigure label="Transfers to check" value={work.reported} note="Customers say they paid: check the bank app" />
                 <Link href="/admin/payments" className="mt-3 inline-block text-sm text-navy-600 underline underline-offset-4 after:absolute after:inset-0">
@@ -72,7 +72,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
               </CardBody>
             </Card>
           )}
-          <Card interactive className={work.toConfirm > 0 ? "border-navy-400" : undefined}>
+          <Card interactive className={work.toConfirm > 0 ? statusAccent("brand") : undefined}>
             <CardBody>
               <SpecFigure label="Orders to confirm" value={work.toConfirm} note="Items on request: confirm availability and price" />
               <Link href="/admin/orders?status=AWAITING_CONFIRMATION" className="mt-3 inline-block text-sm text-navy-600 underline underline-offset-4 after:absolute after:inset-0">

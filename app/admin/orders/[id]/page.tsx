@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChargeForm, ConfirmOrderForm, RecordTransferForm, RemoveChargeButton, ReverifyForm, StatusForm, TransferCheck } from "@/components/admin/order-actions";
-import { Badge, Card, CardBody, Container, Eyebrow, Notice, buttonClass } from "@/components/ui";
+import { OrderStatusBand } from "@/components/order/order-status";
+import { Card, CardBody, Container, Eyebrow, Notice, StatusDot, buttonClass, statusAccent } from "@/components/ui";
 import { requireStaff } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/permissions";
 import { receiptPreviewUrl } from "@/lib/cloudinary";
 import { db } from "@/lib/db";
 import { toLagosInput } from "@/lib/orders/payment-form";
-import { OPEN_FOR_CHARGES, STATUS_LABEL, STATUS_TONE, isReported, nextStatuses, type OrderStatus } from "@/lib/orders/rules";
+import { OPEN_FOR_CHARGES, PAYMENT_TONE, STATUS_LABEL, STATUS_TONE, isReported, nextStatuses, type OrderStatus } from "@/lib/orders/rules";
 import { invoicePath } from "@/lib/orders/service";
 import { formatNaira, telLink } from "@/lib/site";
 
@@ -49,6 +50,27 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const open = OPEN_FOR_CHARGES.has(status);
   const now = toLagosInput(new Date());
   const whatsapp = `https://wa.me/${order.phone.replace("+", "")}`;
+  const owed = balance > 0 && status !== "PENDING_PAYMENT" && open ? ` ${formatNaira(balance)} still owed.` : "";
+  // What the staff member should do next, under the coloured status band.
+  const nextStep: Record<OrderStatus, string> = {
+    AWAITING_CONFIRMATION: "Check you can supply each item and today's price, then confirm below. The customer gets the account details only then.",
+    PENDING_PAYMENT:
+      reported.length > 0
+        ? "The customer says they paid. Check the bank app (not the receipt), then confirm or reject below."
+        : `Waiting for ${formatNaira(balance)}${order.amountPaidNgn > 0 ? ` (${formatNaira(order.amountPaidNgn)} already in)` : ""}${order.expiresAt ? `, held until ${fmt.format(order.expiresAt)}` : ""}.`,
+    PAID: `Paid. Prepare the order, then move it on.${owed}`,
+    PROCESSING: `Being prepared. Move it to ready for pickup or out for delivery.${owed}`,
+    READY_FOR_PICKUP: `Waiting for the customer to collect. Mark it completed when they do.${owed}`,
+    OUT_FOR_DELIVERY: `On its way. Mark it completed once delivered.${owed}`,
+    COMPLETED: "Done.",
+    CANCELLED:
+      reported.length > 0
+        ? "Cancelled, but the customer says they paid. Check the bank app, then confirm or reject below."
+        : order.amountPaidNgn > 0
+          ? `Cancelled, but ${formatNaira(order.amountPaidNgn)} was paid. Contact the customer: refund it or agree what to do.`
+          : "Cancelled. Nothing was paid.",
+    REFUNDED: "Refunded.",
+  };
 
   return (
     <Container className="max-w-4xl py-8">
@@ -57,13 +79,12 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
       </Link>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <h1 className="font-mono text-2xl font-bold">{order.orderNumber}</h1>
-        <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>
         <span className="text-sm text-muted">{order.paymentMethod === "PAYSTACK" ? "Chose card" : "Chose bank transfer"}</span>
       </div>
-      <p className="mt-1 text-sm text-muted">
-        Placed {fmt.format(order.createdAt)}
-        {status === "PENDING_PAYMENT" && order.expiresAt ? ` · held until ${fmt.format(order.expiresAt)}` : ""}
-      </p>
+      <p className="mt-1 text-sm text-muted">Placed {fmt.format(order.createdAt)}</p>
+      <OrderStatusBand status={status} className="mt-4">
+        {nextStep[status]}
+      </OrderStatusBand>
 
       {late && (
         <Notice tone="danger" title="Money arrived after the order was cancelled" className="mt-5">
@@ -144,7 +165,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             <Eyebrow>Payments</Eyebrow>
             {order.payments.length === 0 && <p className="text-muted">Nothing reported or received yet.</p>}
             {order.payments.map((p) => (
-              <div key={p.id} className="rounded-md bg-sunken p-3">
+              <div key={p.id} className={`rounded-md bg-sunken p-3 ${statusAccent(PAYMENT_TONE[p.status] ?? "neutral")}`}>
                 <p className="font-medium text-strong">
                   {p.method === "PAYSTACK" ? "Paystack" : "Bank transfer"} · {formatNaira(p.receivedNgn ?? p.amountNgn)} · {PAYMENT_STATE[p.status] ?? p.status.toLowerCase()}
                 </p>
@@ -215,7 +236,8 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <Eyebrow>History</Eyebrow>
         <ol className="mt-3 space-y-2 text-sm">
           {order.events.map((e) => (
-            <li key={e.id} className="flex flex-wrap gap-x-3">
+            <li key={e.id} className="flex flex-wrap items-center gap-x-3">
+              <StatusDot tone={STATUS_TONE[e.to as OrderStatus]} />
               <span className="numeric w-40 shrink-0 text-muted">{fmt.format(e.createdAt)}</span>
               <span>
                 {e.from !== e.to ? STATUS_LABEL[e.to as OrderStatus] : ""}

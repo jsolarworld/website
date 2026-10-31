@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Container, EmptyState } from "@/components/ui";
+import { Badge, Container, EmptyState, StatusDot, statusAccent } from "@/components/ui";
 import { requireStaff } from "@/lib/admin/guard";
 import { db } from "@/lib/db";
 import { REPORTED_STATES, STATUS_LABEL, STATUS_TONE, type OrderStatus } from "@/lib/orders/rules";
@@ -34,7 +34,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       {(reported > 0 || toConfirm > 0) && (
         <div className="mt-3 space-y-2">
           {reported > 0 && (
-            <p className="rounded-md bg-solar-50 px-4 py-3 text-sm text-solar-900">
+            <p className={`rounded-md bg-ember-50 px-4 py-3 text-sm text-ember-700 ${statusAccent("warning")}`}>
               <strong>{reported}</strong> transfer{reported === 1 ? "" : "s"} reported by customers, waiting for you to check the bank account.{" "}
               <Link href="/admin/payments" className="underline">
                 Check payments
@@ -42,7 +42,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             </p>
           )}
           {toConfirm > 0 && (
-            <p className="rounded-md bg-navy-50 px-4 py-3 text-sm text-navy-900">
+            <p className={`rounded-md bg-navy-50 px-4 py-3 text-sm text-navy-900 ${statusAccent("brand")}`}>
               <strong>{toConfirm}</strong> order{toConfirm === 1 ? "" : "s"} with items on request, waiting for you to confirm availability and price.{" "}
               <Link href="/admin/orders?status=AWAITING_CONFIRMATION" className="underline">
                 Show them
@@ -63,7 +63,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           All
         </Link>
         {STATUSES.map((s) => (
-          <Link key={s} href={`/admin/orders?status=${s}`} className={`rounded-full px-3 py-1 text-sm ${filter === s ? "bg-chassis text-white" : "bg-sunken text-default"}`}>
+          <Link
+            key={s}
+            href={`/admin/orders?status=${s}`}
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm ${filter === s ? "bg-chassis text-white" : "bg-sunken text-default"}`}
+          >
+            <StatusDot tone={STATUS_TONE[s]} />
             {STATUS_LABEL[s]}
           </Link>
         ))}
@@ -88,7 +93,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 const owed = o.totalNgn - o.amountPaidNgn;
                 return (
                   <tr key={o.id} className="hover:bg-sunken">
-                    <td className="px-4 py-3">
+                    <td className={`px-4 py-3 ${statusAccent(o.payments.length > 0 ? "warning" : STATUS_TONE[o.status as OrderStatus])}`}>
                       <Link href={`/admin/orders/${o.id}`} className="font-mono text-xs font-semibold text-navy-700 hover:underline">
                         {o.orderNumber}
                       </Link>
@@ -101,7 +106,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <td className="numeric px-4 py-3 text-right">{formatNaira(o.totalNgn)}</td>
                     <td className="px-4 py-3 text-muted">
                       {o.payments.length > 0 ? (
-                        <span className="font-medium text-solar-800">Check the bank</span>
+                        <span className="font-medium text-ember-700">Check the bank</span>
                       ) : o.amountPaidNgn === 0 ? (
                         o.paymentMethod === "PAYSTACK" ? "Card, unpaid" : "Transfer, unpaid"
                       ) : owed > 0 ? (

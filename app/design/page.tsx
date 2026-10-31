@@ -21,10 +21,13 @@ import {
   SpecFigure,
   SpecList,
   SpecStrip,
+  StatusStamp,
   Textarea,
   buttonClass,
 } from "@/components/ui";
 import { CATEGORY_ART_SLUGS, CategoryArt } from "@/components/category-art";
+import { OrderStatusBand } from "@/components/order/order-status";
+import { STATUS_LABEL, STATUS_TONE, type OrderStatus } from "@/lib/orders/rules";
 import { ProductCard } from "@/components/product-card";
 import { AccessoriesList } from "@/components/quote/accessories-list";
 import { BrandSystems } from "@/components/quote/brand-systems";
@@ -457,8 +460,8 @@ export default function DesignSystemPage() {
                 <Badge tone="danger" dot>
                   Out of stock
                 </Badge>
-                <Badge tone="brand">Pending payment</Badge>
-                <Badge tone="solar">Ready for pickup</Badge>
+                <Badge tone={STATUS_TONE.PENDING_PAYMENT}>{STATUS_LABEL.PENDING_PAYMENT}</Badge>
+                <Badge tone={STATUS_TONE.READY_FOR_PICKUP}>{STATUS_LABEL.READY_FOR_PICKUP}</Badge>
                 <Badge tone="warning" variant="solid">
                   Sale
                 </Badge>
@@ -589,6 +592,33 @@ export default function DesignSystemPage() {
               </li>
             ))}
           </ul>
+        </Container>
+      </Section>
+
+      {/* ---------------------------------------------------------------- */}
+      <Section id="order-status" tone="page">
+        <Container>
+          <SectionHeader
+            eyebrow="Components"
+            title="Order status"
+            lead="Every order state has one colour, the same on the customer's order page, the invoice and receipt, and the admin: navy = we are working on it, ember = the customer must pay, green = done or money in, red = cancelled, slate = closed. Gold is never a status."
+          />
+          <div className="mt-12 grid gap-4 md:grid-cols-2">
+            {(Object.keys(STATUS_LABEL) as OrderStatus[]).map((s) => (
+              <OrderStatusBand key={s} status={s}>
+                Tone: {STATUS_TONE[s]}
+              </OrderStatusBand>
+            ))}
+          </div>
+          <div className="mt-10 flex flex-wrap items-center gap-6">
+            <StatusStamp tone="positive">Paid</StatusStamp>
+            <StatusStamp tone="warning">Payment due</StatusStamp>
+            <StatusStamp tone="warning">Part paid</StatusStamp>
+            <StatusStamp tone="brand">Not confirmed</StatusStamp>
+            <StatusStamp tone="danger">Cancelled</StatusStamp>
+            <StatusStamp tone="neutral">Refunded</StatusStamp>
+          </div>
+          <p className="mt-4 text-sm text-muted">Stamps go on the invoice and receipt. Lists and cards use a 4px left edge in the same colour (statusAccent).</p>
         </Container>
       </Section>
 

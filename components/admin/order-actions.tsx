@@ -12,7 +12,7 @@ import {
   reverifyOrder,
   type OrderActionState,
 } from "@/app/admin/orders/actions";
-import { Button, Field, Input, Notice, Select } from "@/components/ui";
+import { Button, Field, Input, Notice, Select, statusAccent } from "@/components/ui";
 import { keepValues } from "@/lib/keep-form";
 import { STATUS_LABEL, type OrderStatus } from "@/lib/orders/rules";
 import { formatNaira } from "@/lib/site";
@@ -30,7 +30,7 @@ export function ConfirmOrderForm({ orderId, items }: { orderId: string; items: {
   const [state, action, pending] = useActionState<OrderActionState, FormData>(confirmOrderAction, {});
   const e = state.errors ?? {};
   return (
-    <form action={action} onSubmit={keepValues(action)} className="space-y-4 rounded-lg border border-navy-200 bg-navy-50 p-4">
+    <form action={action} onSubmit={keepValues(action)} className={`space-y-4 rounded-lg border border-navy-200 bg-navy-50 p-4 ${statusAccent("brand")}`}>
       <input type="hidden" name="orderId" value={orderId} />
       <div>
         <p className="font-medium text-strong">Confirm what you can supply, and today&apos;s prices</p>
@@ -110,7 +110,7 @@ export function TransferCheck({ orderId, transfer, now }: { orderId: string; tra
   const [rejectState, rejectAction, rejecting] = useActionState<OrderActionState, FormData>(rejectTransferAction, {});
   const e = state.errors ?? {};
   return (
-    <div className="space-y-4 rounded-lg border border-solar-300 bg-solar-50 p-4">
+    <div className={`space-y-4 rounded-lg border border-ember-300 bg-ember-50 p-4 ${statusAccent("warning")}`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="font-medium text-strong">

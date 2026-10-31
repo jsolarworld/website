@@ -54,15 +54,31 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   REFUNDED: "Refunded",
 };
 
-export const STATUS_TONE: Record<OrderStatus, "solar" | "positive" | "brand" | "danger" | "neutral"> = {
+/**
+ * The colour of each status, the same on every page, invoice and receipt (components/ui/status.tsx):
+ * navy = we are working on it, ember = the customer must act (pay), green = done or money in, red = cancelled,
+ * slate = closed. Gold is never a status: it is the primary action.
+ */
+export const STATUS_TONE: Record<OrderStatus, "positive" | "brand" | "warning" | "danger" | "neutral"> = {
   AWAITING_CONFIRMATION: "brand",
-  PENDING_PAYMENT: "solar",
+  PENDING_PAYMENT: "warning",
   PAID: "positive",
   PROCESSING: "brand",
   READY_FOR_PICKUP: "positive",
   OUT_FOR_DELIVERY: "brand",
   COMPLETED: "positive",
   CANCELLED: "danger",
+  REFUNDED: "neutral",
+};
+
+/** The colour of each payment state: ember = staff must check the bank, green = in, red = not found or failed. */
+export const PAYMENT_TONE: Record<string, "positive" | "warning" | "danger" | "neutral"> = {
+  PENDING: "neutral",
+  REPORTED: "warning",
+  PROOF_SUBMITTED: "warning",
+  CONFIRMED: "positive",
+  REJECTED: "danger",
+  FAILED: "danger",
   REFUNDED: "neutral",
 };
 

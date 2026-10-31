@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/order/print-button";
-import { Container, buttonClass } from "@/components/ui";
+import { Container, StatusStamp, buttonClass, printColours, statusFill, statusInk, type StatusTone } from "@/components/ui";
 import { normalizeOrderNumber, type OrderStatus } from "@/lib/orders/rules";
 import { getOrderByNumber, orderPath, tokenOk } from "@/lib/orders/service";
 import { getBank } from "@/lib/settings";
@@ -30,7 +30,18 @@ export default async function InvoicePage({ params, searchParams }: Props) {
 
   const status = order.status as OrderStatus;
   const balance = order.totalNgn - order.amountPaidNgn;
-  const kind = status === "AWAITING_CONFIRMATION" ? "Order request" : status === "CANCELLED" ? "Cancelled order" : balance > 0 ? "Invoice" : "Receipt";
+  // What the document is, its colour (the same meaning as on the order page) and the stamp that says its state.
+  const doc: { kind: string; tone: StatusTone; stamp: string } =
+    status === "AWAITING_CONFIRMATION"
+      ? { kind: "Order request", tone: "brand", stamp: "Not confirmed" }
+      : status === "CANCELLED"
+        ? { kind: "Cancelled order", tone: "danger", stamp: "Cancelled" }
+        : status === "REFUNDED"
+          ? { kind: "Receipt", tone: "neutral", stamp: "Refunded" }
+          : balance > 0
+            ? { kind: "Invoice", tone: "warning", stamp: order.amountPaidNgn > 0 ? "Part paid" : "Payment due" }
+            : { kind: "Receipt", tone: "positive", stamp: "Paid" };
+  const { kind } = doc;
   const bank = kind === "Invoice" ? await getBank() : null;
   const received = order.payments.filter((p) => p.status === "CONFIRMED");
   const place = order.fulfilment === "PICKUP" ? "Collection from our shop" : [order.deliveryAddress, order.deliveryArea, order.deliveryState].filter(Boolean).join(", ");
@@ -44,7 +55,9 @@ export default async function InvoicePage({ params, searchParams }: Props) {
         </Link>
       </div>
 
-      <article className="rounded-lg border border-line bg-surface p-6 text-sm text-strong sm:p-10 print:border-0 print:p-0">
+      <article className="overflow-hidden rounded-lg border border-line bg-surface text-sm text-strong print:border-0" style={printColours}>
+        <div aria-hidden className={`h-2 ${statusFill(doc.tone)}`} style={printColours} />
+        <div className="p-6 sm:p-10 print:px-0 print:pt-4 print:pb-0">
         <header className="flex flex-wrap items-start justify-between gap-6 border-b border-line pb-6">
           <div>
             <Image src={logo} alt={SITE.name} width={140} className="h-auto" priority />
@@ -57,6 +70,9 @@ export default async function InvoicePage({ params, searchParams }: Props) {
           </div>
           <div className="text-right">
             <h1 className="font-display text-2xl font-extrabold uppercase">{kind}</h1>
+            <div className="my-3">
+              <StatusStamp tone={doc.tone}>{doc.stamp}</StatusStamp>
+            </div>
             <p className="mt-1 font-mono">{order.orderNumber}</p>
             <p className="text-muted">Date: {day.format(order.createdAt)}</p>
             {kind === "Invoice" && order.expiresAt && <p className="text-muted">Pay by: {dayTime.format(order.expiresAt)}</p>}
@@ -122,7 +138,7 @@ export default async function InvoicePage({ params, searchParams }: Props) {
               <dd className="numeric">{formatNaira(order.amountPaidNgn)}</dd>
             </div>
           )}
-          <div className="flex justify-between font-semibold">
+          <div className={`flex justify-between font-semibold ${statusInk(doc.tone)}`}>
             <dt>{balance >= 0 ? "Amount due" : "Overpaid"}</dt>
             <dd className="numeric">{formatNaira(Math.abs(balance))}</dd>
           </div>
@@ -162,6 +178,7 @@ export default async function InvoicePage({ params, searchParams }: Props) {
           <p>Prices in Nigerian naira. No VAT is charged. Returns are accepted only for unopened, unused items on the day of purchase; warranty depends on the product.</p>
           <p className="mt-1">{SITE.url.replace(/^https?:\/\//, "")} · Thank you for your business.</p>
         </footer>
+        </div>
       </article>
     </Container>
   );
