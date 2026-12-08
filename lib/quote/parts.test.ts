@@ -97,6 +97,15 @@ describe("toParts", () => {
     expect(s).toMatchObject({ brand: "Felicity", continuousW: 8000, surgeW: 16000, batteryWh: 10_000 });
   });
 
+  it("reads the panels a complete installation includes, only when both figures are there", () => {
+    const set = (specs: object) =>
+      toParts([row({ categorySlug: "inverter-and-battery-sets", specs: { ratedContinuousW: 8000, batteryKwh: 10, ...specs } })]).sets[0];
+    expect(set({ includedPanels: 15, includedPanelW: 720 }).includedPanels).toEqual({ count: 15, watts: 720 });
+    expect(set({ includedPanels: "12", includedPanelW: "650" }).includedPanels).toEqual({ count: 12, watts: 650 });
+    expect(set({ includedPanels: 15 }).includedPanels).toBeNull();
+    expect(set({}).includedPanels).toBeNull();
+  });
+
   it("takes panels with or without a brand", () => {
     const [p] = toParts([row({ categorySlug: "solar-panels", brandId: null, brandName: null, specs: { watts: 650 } })]).panels;
     expect(p).toMatchObject({ watts: 650, price: 900_000 });

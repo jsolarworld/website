@@ -66,6 +66,13 @@ export interface BatteryPart extends Part {
   /** The most that can be joined in parallel, from the datasheet. */
   maxParallel?: number | null;
 }
+/** Solar panels that come with a set sold as a complete installation, and are in its price. */
+export interface IncludedPanels {
+  count: number;
+  /** Watts of each panel. */
+  watts: number;
+}
+
 /** An inverter sold with its (lithium) battery: one all-in-one unit or a matched set. */
 export interface SetPart extends Part, InverterDatasheet {
   brand: string;
@@ -74,6 +81,8 @@ export interface SetPart extends Part, InverterDatasheet {
   batteryWh: number;
   /** The battery's nominal voltage, for the charge check; 0 or missing when not entered. */
   systemVoltage?: number;
+  /** A complete installation's own panels; null or missing for a set sold without panels. */
+  includedPanels?: IncludedPanels | null;
 }
 export interface PanelPart extends Part {
   watts: number;
@@ -124,6 +133,11 @@ export interface SystemOption {
   slowRefill?: boolean;
   /** How the panels wire up, when the datasheets let it be checked. Null when an engineer works it out. */
   layout?: { strings: number; perString: number } | null;
+  /**
+   * The panels a set sold as a complete installation comes with (in its price). Counted toward the solar need,
+   * so a panel line on such a system is only what they fall short by. Missing on quotes saved before 2026-12-08.
+   */
+  includedPanels?: IncludedPanels | null;
 }
 
 /** Battery strings wired side by side when the battery's datasheet gives no limit. More is a design job for an engineer. */
@@ -261,11 +275,33 @@ interface Sizing {
   /** Charge current the datasheets allow, and the battery's nominal voltage: both needed for the refill check. */
   chargeA: number | null;
   volts: 12 | 24 | 48 | null;
+  /** Panels that come with a set sold as a complete installation. */
+  included?: IncludedPanels | null;
+}
+
+/**
+ * Panels to add to a set that comes with its own: only what those fall short of the need by, and panels of the
+ * same size first, so the array matches. Within the inverter's solar input power when its datasheet gives it.
+ * Null when the set's panels are enough, or the shop cannot supply any that fit. Mixing in other panels is wired
+ * by an engineer, never laid out here.
+ */
+function extraPanels(neededW: number, included: IncludedPanels, panels: PanelPart[], pv: PvLimits | undefined): SystemLine | null {
+  const ownW = included.count * included.watts;
+  const shortW = neededW - ownW;
+  if (shortW <= 0) return null;
+  const sameSizeFirst = panelOrder(panels).sort((a, b) => Number(b.watts === included.watts) - Number(a.watts === included.watts));
+  for (const p of sameSizeFirst) {
+    const quantity = Math.ceil(shortW / p.watts);
+    if (pv?.maxW != null && ownW + quantity * p.watts > pv.maxW) continue;
+    if (inStock(p, quantity)) return { role: "panel", name: p.name, slug: p.slug, quantity, unitPriceNgn: p.price };
+  }
+  return null;
 }
 
 /**
  * Add the panels and finish the figures for one system. Null when no panel wires up on the inverter: that
  * pairing cannot be offered (sizing spec 3.3). Panels the shop has too few of are left out of the system.
+ * A set that comes with its own panels is always offered: they count first, and only the shortfall is added.
  */
 function finish(z: Sizing, needs: Needs, panels: PanelPart[], s: QuoteSettings): SystemOption | null {
   const profile = profileOf(z.inverter, s);
@@ -273,17 +309,21 @@ function finish(z: Sizing, needs: Needs, panels: PanelPart[], s: QuoteSettings):
 
   let panelLine: SystemLine | null = null;
   let layout: SystemOption["layout"] = null;
-  let wiresUp = panels.length === 0;
-  for (const panel of panelOrder(panels)) {
-    const fit = layoutPanels(Math.max(1, Math.ceil(pvW / panel.watts)), panel, z.inverter.pv, s);
-    if (!fit) continue;
-    wiresUp = true;
-    if (!inStock(panel, fit.total)) continue;
-    panelLine = { role: "panel", name: panel.name, slug: panel.slug, quantity: fit.total, unitPriceNgn: panel.price };
-    layout = fit.strings != null && fit.perString != null ? { strings: fit.strings, perString: fit.perString } : null;
-    break;
+  if (z.included) {
+    panelLine = extraPanels(pvW, z.included, panels, z.inverter.pv);
+  } else {
+    let wiresUp = panels.length === 0;
+    for (const panel of panelOrder(panels)) {
+      const fit = layoutPanels(Math.max(1, Math.ceil(pvW / panel.watts)), panel, z.inverter.pv, s);
+      if (!fit) continue;
+      wiresUp = true;
+      if (!inStock(panel, fit.total)) continue;
+      panelLine = { role: "panel", name: panel.name, slug: panel.slug, quantity: fit.total, unitPriceNgn: panel.price };
+      layout = fit.strings != null && fit.perString != null ? { strings: fit.strings, perString: fit.perString } : null;
+      break;
+    }
+    if (!wiresUp) return null;
   }
-  if (!wiresUp) return null;
 
   const lines = [...z.base.lines, ...(panelLine ? [panelLine] : [])];
   const lasts = batteryLasts(z.base.batteryWh, z.base.chemistry, needs, profile, s);
@@ -298,6 +338,7 @@ function finish(z: Sizing, needs: Needs, panels: PanelPart[], s: QuoteSettings):
     oversized: z.base.inverterContinuousW > OVERSIZED * needs.inverterContinuousW,
     slowRefill: refill != null && refill < backupDcWh(needs, profile) / s.roundTrip[z.base.chemistry],
     layout,
+    includedPanels: z.included ?? null,
   };
 }
 
@@ -359,6 +400,7 @@ export function buildSystems(needs: Needs, parts: Parts, s: QuoteSettings, chemi
           short: set.batteryWh < target,
           chargeA: set.maxChargeA ?? null,
           volts: voltageClass(set.systemVoltage ?? 0),
+          included: set.includedPanels ?? null,
         },
         needs,
         parts.panels,

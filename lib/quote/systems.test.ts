@@ -171,6 +171,34 @@ describe("buildSystems", () => {
     expect(o.backupHours).toBeCloseTo(5.76, 2);
   });
 
+  it("adds no panels to a set whose own panels cover the home's use, and says what it comes with", () => {
+    // 2,003 W needed; the set brings 4 × 600 W.
+    const [o] = buildSystems(needs, parts({ sets: [set("kit", "Cworth", 2_500_000, { includedPanels: { count: 4, watts: 600 } })] }), s);
+    expect(o.lines.map((l) => l.role)).toEqual(["set"]);
+    expect(o.totalNgn).toBe(2_500_000);
+    expect(o.includedPanels).toEqual({ count: 4, watts: 600 });
+    expect(o.layout).toBeNull();
+  });
+
+  it("adds only what a set's own panels fall short by, in the same size when the shop has it", () => {
+    // 2 × 550 W = 1,100 W of 2,003 W: 903 W short, two more 550 W panels, though the 600 W one is cheaper per watt.
+    const cheap600 = panel("p600", 100_000, 600);
+    const p = parts({ sets: [set("kit", "Cworth", 2_500_000, { includedPanels: { count: 2, watts: 550 } })], panels: [cheap600, panel("p550", 110_000, 550)] });
+    const [o] = buildSystems(needs, p, s);
+    expect(o.lines.find((l) => l.role === "panel")).toMatchObject({ slug: "p550", quantity: 2 });
+    expect(o.totalNgn).toBe(2_500_000 + 2 * 110_000);
+    // With no 550 W panel in the shop, the cheapest per watt makes up the rest.
+    const [other] = buildSystems(needs, parts({ sets: p.sets, panels: [cheap600] }), s);
+    expect(other.lines.find((l) => l.role === "panel")).toMatchObject({ slug: "p600", quantity: 2 });
+  });
+
+  it("keeps the extra panels within the inverter's solar input, and still offers the set when none fit", () => {
+    const kit = set("kit", "Cworth", 2_500_000, { includedPanels: { count: 2, watts: 550 }, pv: { maxW: 2000, maxVoc: null, mpptMinV: null, mpptMaxV: null, mpptCount: null, maxIscA: null } });
+    const [o] = buildSystems(needs, parts({ sets: [kit] }), s);
+    expect(o.lines.map((l) => l.role)).toEqual(["set"]);
+    expect(o.includedPanels).toEqual({ count: 2, watts: 550 });
+  });
+
   it("counts the panels from the home's use, whatever the battery", () => {
     const fit = buildSystems(needs, parts({ sets: [set("fit", "Cworth", 2_500_000)] }), s)[0];
     const big = buildSystems(needs, parts({ sets: [set("big", "Cworth", 3_000_000, { batteryWh: 60_000 })] }), s)[0];

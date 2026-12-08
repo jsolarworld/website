@@ -113,7 +113,18 @@ const sampleSystems = buildSystems(
       { ...samplePart("Felicity 10kWh Lithium Battery 51.2V", 1_900_000), brand: "Felicity", chemistry: "lithium", wh: 10_240, voltage: 51.2 },
       { ...samplePart("Deye 5kWh Lithium Battery", 950_000), brand: "Deye", chemistry: "lithium", wh: 5120, voltage: 51.2 },
     ],
-    sets: [{ ...samplePart("Felicity All-in-One 8kVA Inverter with 10kWh Lithium Battery", 2_500_000), brand: "Felicity", continuousW: 8000, surgeW: 16000, batteryWh: 10_000 }],
+    sets: [
+      { ...samplePart("Felicity All-in-One 8kVA Inverter with 10kWh Lithium Battery", 2_500_000), brand: "Felicity", continuousW: 8000, surgeW: 16000, batteryWh: 10_000 },
+      // A complete installation: its panels are in its price, so the card adds none or only the shortfall.
+      {
+        ...samplePart("Deye 12kVA Solar System with 16kWh Battery", 8_500_000),
+        brand: "Deye",
+        continuousW: 12_000,
+        surgeW: 24_000,
+        batteryWh: 16_000,
+        includedPanels: { count: 16, watts: 680 },
+      },
+    ],
     panels: [{ ...samplePart("Jinko 650W Mono Solar Panel", 135_000), watts: 650 }],
   },
   DEFAULT_SETTINGS,

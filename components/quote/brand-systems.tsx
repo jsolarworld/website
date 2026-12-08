@@ -8,9 +8,15 @@ const KIND_LABEL = { set: "Inverter with battery", separate: "Inverter and separ
 
 const pieces = (n: number) => `${n} ${n === 1 ? "piece" : "pieces"}`;
 
+/** "15 × 720 W solar panels": what a set sold as a complete installation comes with. */
+const includedText = (p: NonNullable<SystemView["includedPanels"]>, times = "×") =>
+  `${p.count} ${times} ${p.watts} W solar ${p.count === 1 ? "panel" : "panels"}`;
+
 /** What the customer sends us on WhatsApp: the exact parts, so nobody has to look the quote up. */
 function orderMessage(o: SystemView, reference?: string) {
-  const parts = o.lines.map((l) => `${l.quantity} x ${l.name}`).join(", ");
+  const parts = o.lines
+    .map((l) => `${l.quantity} x ${l.name}${l.role === "set" && o.includedPanels ? ` (with ${includedText(o.includedPanels, "x")})` : ""}`)
+    .join(", ");
   const price = fullyPriced(o) ? `Equipment total ${formatNaira(o.totalNgn)}.` : "Please send me the full price.";
   return `Hello ${SITE.shortName}, I'd like this ${o.brand} system from my quote${reference ? ` (${reference})` : ""}: ${parts}. ${price}`;
 }
@@ -61,6 +67,12 @@ export function BrandSystems({ systems, reference, backupHours }: { systems: Sys
                             <Link href={`/products/${l.slug}`} className="text-strong hover:underline">
                               {l.name}
                             </Link>
+                            {l.role === "set" && o.includedPanels && (
+                              <span className="block text-xs text-strong">Includes {includedText(o.includedPanels)}</span>
+                            )}
+                            {l.role === "panel" && o.includedPanels && (
+                              <span className="block text-xs text-muted">Extra panels: the set&apos;s own fall short of your daily use</span>
+                            )}
                             {/* Pieces and the price of one, so the amount on the right can be checked. */}
                             <span className="block text-xs text-muted numeric">
                               {pieces(l.quantity)}

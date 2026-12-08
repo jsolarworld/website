@@ -1,4 +1,4 @@
-import { lacksQuoteDetails } from "../admin/missing";
+import { INCLUDED_PANELS, lacksQuoteDetails } from "../admin/missing";
 import { DEFAULT_SETTINGS } from "./defaults";
 import type { Parts } from "./systems";
 
@@ -59,9 +59,14 @@ export function toParts(rows: PartRow[], powerFactor = DEFAULT_SETTINGS.inverter
       case "inverters":
         parts.inverters.push({ ...base, ...datasheet, brand, continuousW, surgeW, systemVoltage: n("systemVoltage") });
         break;
-      case "inverter-and-battery-sets":
-        parts.sets.push({ ...base, ...datasheet, brand, continuousW, surgeW, batteryWh: n("batteryKwh") * 1000, systemVoltage: n("systemVoltage") });
+      case "inverter-and-battery-sets": {
+        // A complete installation's own panels: both figures, or none (half an entry says nothing about the array).
+        const panelCount = count(INCLUDED_PANELS.count);
+        const panelW = n(INCLUDED_PANELS.watts);
+        const includedPanels = panelCount != null && panelW > 0 ? { count: panelCount, watts: panelW } : null;
+        parts.sets.push({ ...base, ...datasheet, brand, continuousW, surgeW, batteryWh: n("batteryKwh") * 1000, systemVoltage: n("systemVoltage"), includedPanels });
         break;
+      }
       case "lithium-batteries":
         parts.batteries.push({
           ...base,

@@ -51,6 +51,9 @@ const CATEGORIES: { slug: string; name: string; specTemplate: Spec[] }[] = [
       num("surgeW", "Surge power", "W", false),
       num("batteryKwh", "Battery capacity", "kWh"),
       num("systemVoltage", "Battery voltage", "V"),
+      // A complete installation's own panels (in its price): the quote tool counts them before adding any (2026-12-08).
+      num("includedPanels", "Solar panels included", "panels", false),
+      num("includedPanelW", "Power of each included panel", "W", false),
       text("type", "Type", true),
       ...INVERTER_DATASHEET,
     ],

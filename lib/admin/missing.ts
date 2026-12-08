@@ -56,6 +56,13 @@ export const QUOTE_DATASHEET: Record<string, { label: string; keys: string[] }[]
 /** Datasheet keys for a category, for the product form's hints. */
 export const datasheetKeys = (categorySlug: string): string[] => (QUOTE_DATASHEET[categorySlug] ?? []).flatMap((g) => g.keys);
 
+/**
+ * On an inverter-and-battery set sold as a complete installation: how many solar panels its price includes, and
+ * the watts of each. The quote tool counts them toward the solar need and adds panels only if they fall short.
+ * Optional, so never listed as missing: most sets with panels say so only in their description.
+ */
+export const INCLUDED_PANELS = { count: "includedPanels", watts: "includedPanelW" } as const;
+
 /** The quote tool groups inverters and batteries by brand. Panels can go with any brand. */
 const BRAND_NEEDED = new Set(["inverters", "inverter-and-battery-sets", "lithium-batteries", "tubular-batteries", "drycell-batteries"]);
 
