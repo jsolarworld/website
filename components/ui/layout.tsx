@@ -64,10 +64,13 @@ export function SectionHeader({
   lead,
   action,
   onChassis = false,
+  as: Heading = "h2",
   className,
 }: {
   eyebrow?: string;
   title: ReactNode;
+  /** "h1" when the header is the page's title: every page needs exactly one h1. */
+  as?: "h1" | "h2";
   lead?: ReactNode;
   action?: ReactNode;
   onChassis?: boolean;
@@ -86,7 +89,7 @@ export function SectionHeader({
             {eyebrow}
           </Eyebrow>
         )}
-        <h2
+        <Heading
           className={cn(
             "text-display-3",
             eyebrow && "mt-2.5",
@@ -94,7 +97,7 @@ export function SectionHeader({
           )}
         >
           {title}
-        </h2>
+        </Heading>
         {lead && (
           <p
             className={cn(

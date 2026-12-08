@@ -1,12 +1,21 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, CardBody, Container, Eyebrow, Rule, Section, SectionHeader, buttonClass } from "@/components/ui";
 import { CategoryArt } from "@/components/category-art";
 import { HeroVideo } from "@/components/hero-video";
 import { ProductCard } from "@/components/product-card";
-import { getCategories, getFeaturedProducts } from "@/lib/catalogue";
-import { SITE, jsonLd, localBusiness, telLink, whatsappLink } from "@/lib/site";
+import { getBrandsWithCounts, getCategories, getFeaturedProducts } from "@/lib/catalogue";
+import { MIN_BRAND_PRODUCTS_INDEXED } from "@/lib/seo/sizes";
+import { SITE, jsonLd, localBusiness, telLink, website, whatsappLink } from "@/lib/site";
 
 export const revalidate = 60;
+
+// Title and description come from the root layout; the canonical must be set per page (a layout one would apply to every page).
+export const metadata: Metadata = {
+  // The words people search for a shop like this, then the name (the layout's default title is the slogan).
+  title: { absolute: `${SITE.shortName}: Inverters, Batteries & Solar Panels, Alaba Lagos` },
+  alternates: { canonical: "/" },
+};
 
 const STEPS = [
   { n: "01", title: "List your appliances", body: "Tell us what you want to power: fans, TV, fridge, AC. Takes two minutes." },
@@ -15,11 +24,15 @@ const STEPS = [
 ];
 
 export default async function Home() {
-  const [categories, featured] = await Promise.all([getCategories(), getFeaturedProducts(8)]);
+  const [categories, featured, allBrands] = await Promise.all([getCategories(), getFeaturedProducts(8), getBrandsWithCounts()]);
+  // The brands with a page worth landing on, most stocked first.
+  const brands = allBrands.filter((b) => b._count.products >= MIN_BRAND_PRODUCTS_INDEXED).sort((a, b) => b._count.products - a._count.products);
 
   return (
     <>
+      {/* The shop and the site, with the ids every other page's structured data points at. */}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(localBusiness) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(website) }} />
 
       <section className="relative isolate overflow-hidden bg-chassis text-on-chassis">
         <HeroVideo />
@@ -73,6 +86,23 @@ export default async function Home() {
                 </li>
               ))}
             </ul>
+            {brands.length > 0 && (
+              <div className="mt-8 flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-sm text-muted">Shop by brand:</span>
+                {brands.map((b) => (
+                  <Link
+                    key={b.id}
+                    href={`/brands/${b.slug}`}
+                    className="inline-block rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-strong hover:border-navy-600"
+                  >
+                    {b.name}
+                  </Link>
+                ))}
+                <Link href="/brands" className="px-2 text-sm font-medium text-strong underline-offset-2 hover:underline">
+                  All brands
+                </Link>
+              </div>
+            )}
           </Container>
         </Section>
       )}

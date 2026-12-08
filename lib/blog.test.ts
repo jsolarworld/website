@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryLabel, parsePostForm, readingMinutes, toBlocks } from "./blog";
+import { categoryLabel, parsePostForm, readingMinutes, toBlocks, toInline } from "./blog";
 
 const PHOTO = "https://res.cloudinary.com/demo/image/upload/v1/blog/panels.jpg";
 const BODY = "Choosing an inverter starts with the appliances you want to power at the same time. Add up their watts first.";
@@ -82,5 +82,20 @@ describe("categoryLabel", () => {
     expect(categoryLabel("prices")).toBe("Prices");
     expect(categoryLabel("gossip")).toBeNull();
     expect(categoryLabel(null)).toBeNull();
+  });
+});
+
+describe("toInline", () => {
+  it("turns [words](/path) into links to this site only", () => {
+    expect(toInline("See the [inverter prices](/categories/inverters) today.")).toEqual([
+      { text: "See the " },
+      { text: "inverter prices", href: "/categories/inverters" },
+      { text: " today." },
+    ]);
+    expect(toInline("[out](https://example.com) and [proto](//evil.com)")).toEqual([
+      { text: "[out](https://example.com) and " },
+      { text: "[proto](//evil.com)" },
+    ]);
+    expect(toInline("no links [here]")).toEqual([{ text: "no links [here]" }]);
   });
 });

@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { logAudit } from "@/lib/admin/audit";
 import { requireStaff } from "@/lib/admin/guard";
 import { parsePostForm } from "@/lib/blog";
 import { db } from "@/lib/db";
+import { pingIndexNow } from "@/lib/seo/indexnow";
 
 export interface PostFormState {
   errors?: Record<string, string>;
@@ -55,5 +57,7 @@ export async function savePost(_prev: PostFormState, formData: FormData): Promis
   }
   revalidatePath("/blog", "layout");
   revalidatePath("/admin/posts");
+  // A live post (or one just taken down) is announced to Bing at once (docs/SEO-PLAYBOOK.md, step 9).
+  if (d.status === "PUBLISHED" || existing?.status === "PUBLISHED") after(() => pingIndexNow([`/blog/${d.slug}`, "/blog"]));
   redirect(`/admin/posts/${savedId}?saved=1`);
 }

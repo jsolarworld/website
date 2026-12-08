@@ -55,6 +55,27 @@ export function toBlocks(body: string): Block[] {
   return blocks;
 }
 
+export type Inline = { text: string; href?: string };
+
+/**
+ * A paragraph or list item split into text and links. Only links to this site are allowed, written
+ * [words](/categories/inverters): posts link to price lists and products, never out, and never carry
+ * markup. Anything else in brackets stays plain text.
+ */
+export function toInline(text: string): Inline[] {
+  const out: Inline[] = [];
+  const re = /\[([^\]\n]+)\]\((\/[a-z0-9\-/#?=&.]*)\)/gi;
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index > last) out.push({ text: text.slice(last, m.index) });
+    // "//host" would leave the site; keep it as text.
+    out.push(m[2].startsWith("//") ? { text: m[0] } : { text: m[1], href: m[2] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last) });
+  return out;
+}
+
 /** About 200 words a minute, never less than one. */
 export const readingMinutes = (body: string) => Math.max(1, Math.round(body.split(/\s+/).filter(Boolean).length / 200));
 

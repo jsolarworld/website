@@ -3,11 +3,15 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Badge, Button, Card, CardBody, Container, Eyebrow, Input, Notice, Price, Section, SpecList, buttonClass } from "@/components/ui";
 import { addToCart } from "@/app/cart/actions";
+import { ProductCard } from "@/components/product-card";
 import { ProductGallery } from "@/components/product-gallery";
-import { effectivePrice, getProduct, orderMode, stockStatus } from "@/lib/catalogue";
+import { effectivePrice, getProduct, getRelatedProducts, orderMode, stockStatus } from "@/lib/catalogue";
 import { db } from "@/lib/db";
 import { coverOf } from "@/lib/media";
-import { SITE, formatNaira, jsonLd, whatsappLink } from "@/lib/site";
+import { categorySeo, sentenceCase } from "@/lib/seo/categories";
+import { formatSize, sizeDimension, sizeOf, sizeSlug } from "@/lib/seo/sizes";
+import { SHARE_IMAGE, clip, monthLabel, pageTitle } from "@/lib/seo/structured";
+import { SITE, businessRef, formatNaira, jsonLd, whatsappLink } from "@/lib/site";
 
 export const revalidate = 60;
 
@@ -27,18 +31,38 @@ interface SpecField {
   unit?: string;
 }
 
+/** The product's filled-in specifications, in the category template's order, with units. */
+function specRowsOf(p: NonNullable<Awaited<ReturnType<typeof getProduct>>>) {
+  const specs = (p.specs ?? {}) as Record<string, string | number>;
+  const template = (p.category.specTemplate ?? []) as unknown as SpecField[];
+  return template
+    .filter((f) => specs[f.key] != null && specs[f.key] !== "")
+    .map((f) => ({ label: f.label, value: f.unit ? `${specs[f.key]} ${f.unit}` : String(specs[f.key]) }));
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getProduct((await params).slug);
   if (!p) return {};
   const image = coverOf(p.media)?.url;
   const price = effectivePrice(p);
+  const status = stockStatus(p);
+  // Searchers type "<product> price in Nigeria"; a product with no price yet says where to buy it instead.
+  const title = p.seoTitle ?? pageTitle(price != null ? `${p.name} Price in Nigeria` : `${p.name} in Lagos, Nigeria`);
+  const specs = specRowsOf(p)
+    .slice(0, 3)
+    .map((r) => `${r.label} ${r.value}`)
+    .join(", ");
+  const description =
+    p.seoDescription ??
+    clip(
+      `${p.name}: ${price != null ? `${formatNaira(price)}, ${status.label.toLowerCase()}` : "price on request"}${specs ? `. ${specs}` : ""}. ` +
+        `Buy from ${SITE.shortName}, Alaba International Market, Lagos; delivery to all 36 states.`,
+    );
   return {
-    title: p.seoTitle ?? p.name,
-    description:
-      p.seoDescription ??
-      `${p.name}${price != null ? ` at ${formatNaira(price)}` : ""}. ${p.warranty ? `${p.warranty}. ` : ""}Sold and installed by J Solar World, Alaba International Market, Lagos.`,
+    title,
+    description,
     alternates: { canonical: `/products/${p.slug}` },
-    openGraph: { type: "website", title: p.name, images: image ? [image] : undefined },
+    openGraph: { type: "website", title: p.name, url: `/products/${p.slug}`, images: image ? [image] : [SHARE_IMAGE] },
   };
 }
 
@@ -56,11 +80,7 @@ export default async function ProductPage({ params }: Props) {
   // No price set yet: the page says "Price on request" and sends the customer to WhatsApp.
   const price = effectivePrice(p);
   const was = price != null && p.priceNgn != null && price < p.priceNgn ? p.priceNgn : null;
-  const specs = (p.specs ?? {}) as Record<string, string | number>;
-  const template = (p.category.specTemplate ?? []) as unknown as SpecField[];
-  const specRows = template
-    .filter((f) => specs[f.key] != null && specs[f.key] !== "")
-    .map((f) => ({ label: f.label, value: f.unit ? `${specs[f.key]} ${f.unit}` : String(specs[f.key]) }));
+  const specRows = specRowsOf(p);
   if (p.brand) specRows.unshift({ label: "Brand", value: p.brand.name });
   if (p.sku) specRows.push({ label: "SKU", value: p.sku });
 
@@ -69,6 +89,47 @@ export default async function ProductPage({ params }: Props) {
   const mode = orderMode(p);
   const purchasable = mode !== null;
   const photos = p.media.filter((m) => m.kind === "IMAGE").map((m) => m.url);
+  const seo = categorySeo(p.category.slug, p.category.name);
+  const month = monthLabel();
+  const related = await getRelatedProducts(p);
+  // The size page ("10kVA inverters") exists when another product shares this one's size (lib/seo/sizes.ts).
+  const dim = sizeDimension(p.category.slug);
+  const size = dim ? sizeOf(p.specs, dim) : null;
+  const sizeLink =
+    dim && size != null && related.sameSizeCount >= 1
+      ? { href: `/categories/${p.category.slug}/${sizeSlug(size, dim.unit)}`, label: formatSize(size, dim.unit) }
+      : null;
+  // Answers built from the product and the owner's verified facts only (CLAUDE.md), for buyers and AI answers alike.
+  const questions = [
+    {
+      q: `How much is the ${p.name} in Nigeria?`,
+      a:
+        price != null
+          ? `${formatNaira(price)} at ${SITE.shortName} in ${month}, with no VAT added${was != null ? ` (down from ${formatNaira(was)})` : ""}. The price is locked once your payment is confirmed.`
+          : `Message us on WhatsApp or call ${SITE.phones[0]} and we will send you today's price.`,
+    },
+    {
+      q: "Is it in stock, and where can I buy it?",
+      a: `${status.label}. Order online, or collect it from our shop at ${SITE.address} (${SITE.hours.replace(/\.$/, "")}).`,
+    },
+    {
+      q: "Do you deliver outside Lagos?",
+      a: "Yes, to all 36 states. Transport is paid by the buyer, and we agree the cost with you on WhatsApp before anything is sent.",
+    },
+    ...(p.warranty
+      ? [{ q: "What warranty does it have?", a: `${p.warranty}. Misuse, unauthorised modification or bad installation may void it.` }]
+      : seo.warranty
+        ? [{ q: "What warranty does it have?", a: `Our ${seo.many} carry a warranty of ${seo.warranty}, depending on the model; we confirm the cover for this one when you order.` }]
+        : []),
+    ...(seo.systemPart
+      ? [
+          {
+            q: "Can you install it?",
+            a: "We install complete solar systems (inverter, batteries and solar panels together), and our engineers confirm the design with you first. Get a free quote to see the system your appliances need.",
+          },
+        ]
+      : []),
+  ];
   const structured = [
     // Google treats a Product without an offer (and an offer without a price) as an error, so a
     // "price on request" product gets only the breadcrumb.
@@ -77,18 +138,24 @@ export default async function ProductPage({ params }: Props) {
           {
             "@context": "https://schema.org",
             "@type": "Product",
+            "@id": `${url}#product`,
+            url,
             name: p.name,
             description: p.description ?? undefined,
             sku: p.sku ?? undefined,
+            category: p.category.name,
             brand: p.brand ? { "@type": "Brand", name: p.brand.name } : undefined,
             image: photos.length > 0 ? photos : undefined,
+            // The specifications shown on the page, as name/value pairs that Google and AI tools can read.
+            additionalProperty: specRows.length > 0 ? specRows.map((r) => ({ "@type": "PropertyValue", name: r.label, value: r.value })) : undefined,
             offers: {
               "@type": "Offer",
               url,
               priceCurrency: "NGN",
               price,
               availability: AVAILABILITY[status.key],
-              seller: { "@type": "Organization", name: SITE.name },
+              itemCondition: "https://schema.org/NewCondition",
+              seller: businessRef,
             },
           },
         ]
@@ -99,7 +166,8 @@ export default async function ProductPage({ params }: Props) {
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Products", item: `${SITE.url}/products` },
         { "@type": "ListItem", position: 2, name: p.category.name, item: `${SITE.url}/categories/${p.category.slug}` },
-        { "@type": "ListItem", position: 3, name: p.name, item: url },
+        ...(sizeLink ? [{ "@type": "ListItem", position: 3, name: sizeLink.label, item: `${SITE.url}${sizeLink.href}` }] : []),
+        { "@type": "ListItem", position: sizeLink ? 4 : 3, name: p.name, item: url },
       ],
     },
   ];
@@ -114,13 +182,25 @@ export default async function ProductPage({ params }: Props) {
           <Link href="/products" className="hover:text-strong">Products</Link>
           {" / "}
           <Link href={`/categories/${p.category.slug}`} className="hover:text-strong">{p.category.name}</Link>
+          {sizeLink && (
+            <>
+              {" / "}
+              <Link href={sizeLink.href} className="hover:text-strong">{sizeLink.label}</Link>
+            </>
+          )}
         </nav>
 
         <div className="mt-6 grid gap-8 lg:grid-cols-2 lg:gap-12">
           <ProductGallery media={p.media.map((m) => ({ kind: m.kind, url: m.url, alt: m.alt }))} name={p.name} />
 
           <div>
-            {p.brand && <Eyebrow>{p.brand.name}</Eyebrow>}
+            {p.brand && (
+              <Eyebrow>
+                <Link href={`/brands/${p.brand.slug}`} className="hover:underline">
+                  {p.brand.name}
+                </Link>
+              </Eyebrow>
+            )}
             <h1 className="mt-2 text-display-3">{p.name}</h1>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -219,8 +299,50 @@ export default async function ProductPage({ params }: Props) {
                 We deliver to all 36 states; transport is paid by the buyer unless quoted otherwise. Or collect from our shop at {SITE.address}.
               </Notice>
             </div>
+
+            <section className="mt-10">
+              <h2 className="text-title">Questions about this product</h2>
+              <dl className="mt-4 space-y-4">
+                {questions.map((x) => (
+                  <div key={x.q}>
+                    <dt className="font-medium text-strong">{x.q}</dt>
+                    <dd className="mt-1 text-sm leading-relaxed text-muted">{x.a}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           </div>
         </div>
+
+        {related.products.length > 0 && (
+          <section className="mt-16">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <h2 className="text-title">More {seo.many}</h2>
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+                {sizeLink && (
+                  <Link href={sizeLink.href} className="font-medium text-strong underline-offset-2 hover:underline">
+                    All {sizeLink.label} {seo.many}
+                  </Link>
+                )}
+                {p.brand && (
+                  <Link href={`/brands/${p.brand.slug}`} className="font-medium text-strong underline-offset-2 hover:underline">
+                    All {p.brand.name} products
+                  </Link>
+                )}
+                <Link href={`/categories/${p.category.slug}#price-list`} className="font-medium text-strong underline-offset-2 hover:underline">
+                  {sentenceCase(seo.one)} price list
+                </Link>
+              </div>
+            </div>
+            <ul className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {related.products.map((r) => (
+                <li key={r.id}>
+                  <ProductCard product={r} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </Container>
     </Section>
   );

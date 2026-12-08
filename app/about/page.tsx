@@ -3,14 +3,14 @@ import Link from "next/link";
 import { Card, CardBody, Container, Eyebrow, Section, SectionHeader, SpecList, buttonClass } from "@/components/ui";
 import { ContactForm } from "@/components/contact-form";
 import { getBrands } from "@/lib/catalogue";
-import { MAP_QUERY, SITE, jsonLd, localBusiness, mapsLink, telLink, whatsappLink } from "@/lib/site";
+import { MAP_QUERY, SITE, WARRANTY, jsonLd, localBusiness, mapsLink, telLink, whatsappLink } from "@/lib/site";
 
 // The brand list follows the catalogue; nothing else here changes often.
 export const revalidate = 600;
 
 export const metadata: Metadata = {
   title: "About us and contact",
-  description: `J Solar World Energy sells and installs inverters, batteries, solar panels and complete solar systems from ${SITE.address}. Call, WhatsApp or visit us.`,
+  description: `Solar shop at ${SITE.address}: inverters, batteries, panels and complete systems, sold and installed. Call, WhatsApp or visit.`,
   alternates: { canonical: "/about" },
 };
 
@@ -21,14 +21,6 @@ const REASONS = [
   { title: "Warranty on what we sell", body: "Up to 25 years on solar panels, 5 on lithium batteries and street lights, and 2 on inverters and tubular batteries." },
   { title: "Delivery to all 36 states", body: "Or collect free from our shop. We confirm the transport cost with you before anything is sent." },
   { title: "We install complete systems", body: "Our engineers install the systems we sell and confirm the design with you first." },
-];
-
-const WARRANTY = [
-  { label: "Solar panels", value: "up to 25 years" },
-  { label: "Lithium batteries", value: "up to 5 years" },
-  { label: "Solar street lights", value: "up to 5 years" },
-  { label: "Inverters", value: "up to 2 years" },
-  { label: "Tubular batteries", value: "up to 2 years" },
 ];
 
 export default async function AboutPage() {
@@ -81,7 +73,7 @@ export default async function AboutPage() {
                 <ul className="mt-4 flex flex-wrap gap-2">
                   {brands.map((b) => (
                     <li key={b.id}>
-                      <Link href={`/products?brand=${b.slug}`} className="inline-block rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-strong hover:border-navy-600">
+                      <Link href={`/brands/${b.slug}`} className="inline-block rounded-full border border-line bg-surface px-3 py-1.5 text-sm text-strong hover:border-navy-600">
                         {b.name}
                       </Link>
                     </li>

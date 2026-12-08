@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Container, Eyebrow, Rule } from "@/components/ui";
+import { getActiveCategories } from "@/lib/catalogue";
+import { categorySeo, sentenceCase } from "@/lib/seo/categories";
 import { SITE, telLink, whatsappLink } from "@/lib/site";
 
 const LINKS = [
@@ -16,10 +18,12 @@ const LEGAL = [
   { href: "/privacy", label: "Privacy" },
 ];
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  // Every price list one click from every page: the strongest internal links on the site.
+  const categories = await getActiveCategories();
   return (
     <footer className="bg-chassis text-on-chassis">
-      <Container className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <Container className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <p className="font-display text-lg font-extrabold text-white">
             J <span className="text-solar-400">SOLAR</span> WORLD
@@ -27,6 +31,26 @@ export function SiteFooter() {
           <Rule className="mt-3" />
           <p className="mt-4 text-sm text-on-chassis-muted">{SITE.slogan}</p>
         </div>
+
+        {categories.length > 0 && (
+          <div>
+            <Eyebrow className="text-solar-400">Price lists</Eyebrow>
+            <ul className="mt-3 space-y-1.5 text-sm">
+              {categories.map((c) => (
+                <li key={c.id}>
+                  <Link href={`/categories/${c.slug}`} className="hover:text-white">
+                    {sentenceCase(categorySeo(c.slug, c.name).one)} prices
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <Link href="/brands" className="hover:text-white">
+                  All brands
+                </Link>
+              </li>
+            </ul>
+          </div>
+        )}
 
         <div>
           <Eyebrow className="text-solar-400">Visit the shop</Eyebrow>

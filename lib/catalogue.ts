@@ -1,4 +1,6 @@
+import { cache } from "react";
 import { db } from "./db";
+import { sizeDimension, sizeOf } from "./seo/sizes";
 import type { Prisma } from "../generated/prisma/client";
 
 export const PAGE_SIZE = 24;
@@ -66,7 +68,8 @@ export async function listProducts({ category, brand, q, sort = "newest", page =
   return { items, total, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
 }
 
-export const getProduct = (slug: string) =>
+// cache(): generateMetadata and the page both ask for the same product in one request.
+export const getProduct = cache((slug: string) =>
   db.product.findFirst({
     where: { slug, status: "PUBLISHED" },
     include: {
@@ -76,9 +79,81 @@ export const getProduct = (slug: string) =>
       packageSpec: true,
       components: { include: { component: true } },
     },
-  });
+  }),
+);
 
-export const getCategory = (slug: string) => db.category.findUnique({ where: { slug } });
+export const getCategory = cache((slug: string) => db.category.findUnique({ where: { slug } }));
+
+const publishedCount = { _count: { select: { products: { where: { status: "PUBLISHED" } } } } } satisfies Prisma.CategoryInclude;
+
+/** Categories with something on the shelf, with how many (footer, sitemap, llms.txt, brand pages). */
+export const getActiveCategories = cache(() =>
+  db.category.findMany({ where: { products: { some: { status: "PUBLISHED" } } }, orderBy: { sortOrder: "asc" }, include: publishedCount }),
+);
+
+/**
+ * Every published product in a category, cheapest first, for the category's price list and its size pages.
+ * Not paginated: a category holds tens of products, and the price list is meant to show them all.
+ */
+export const getCategoryProducts = cache((categoryId: string) =>
+  db.product.findMany({
+    where: { status: "PUBLISHED", categoryId },
+    include: cardInclude,
+    orderBy: [{ priceNgn: { sort: "asc", nulls: "last" } }, { name: "asc" }],
+  }),
+);
+
+/** Brands with something on the shelf, with how many. */
+export const getBrandsWithCounts = cache(() =>
+  db.brand.findMany({
+    where: { products: { some: { status: "PUBLISHED" } } },
+    orderBy: { name: "asc" },
+    include: { _count: { select: { products: { where: { status: "PUBLISHED" } } } } },
+  }),
+);
+
+export const getBrand = cache((slug: string) => db.brand.findUnique({ where: { slug } }));
+
+/** A brand's published products, grouped by the categories' own order, cheapest first within each. */
+export const getBrandProducts = cache((brandId: string) =>
+  db.product.findMany({
+    where: { status: "PUBLISHED", brandId },
+    include: cardInclude,
+    orderBy: [{ category: { sortOrder: "asc" } }, { priceNgn: { sort: "asc", nulls: "last" } }, { name: "asc" }],
+  }),
+);
+
+/**
+ * Products to show beside one: same category; the same size first, then the same brand, then the
+ * nearest price. Also says how many others share its size, so the page can link to the size page.
+ */
+export async function getRelatedProducts(
+  p: { id: string; categoryId: string; brandId: string | null; specs: unknown; priceNgn: number | null; salePriceNgn: number | null; category: { slug: string } },
+  limit = 4,
+) {
+  const peers = await db.product.findMany({
+    where: { status: "PUBLISHED", categoryId: p.categoryId, NOT: { id: p.id } },
+    select: { id: true, brandId: true, specs: true, priceNgn: true, salePriceNgn: true },
+  });
+  const dim = sizeDimension(p.category.slug);
+  const size = dim ? sizeOf(p.specs, dim) : null;
+  const price = effectivePrice(p);
+  const sameSize = (x: { specs: unknown }) => size != null && dim != null && sizeOf(x.specs, dim) === size;
+  const distance = (x: { priceNgn: number | null; salePriceNgn: number | null }) => {
+    const other = effectivePrice(x);
+    return price == null || other == null ? Number.MAX_SAFE_INTEGER : Math.abs(other - price);
+  };
+  const ranked = peers
+    .map((x) => ({ id: x.id, size: sameSize(x) ? 0 : 1, brand: p.brandId && x.brandId === p.brandId ? 0 : 1, distance: distance(x) }))
+    .sort((a, b) => a.size - b.size || a.brand - b.brand || a.distance - b.distance)
+    .slice(0, limit)
+    .map((x) => x.id);
+  const cards = await db.product.findMany({ where: { id: { in: ranked } }, include: cardInclude });
+  return {
+    products: ranked.map((id) => cards.find((c) => c.id === id)!).filter(Boolean),
+    sameSizeCount: peers.filter(sameSize).length,
+  };
+}
 
 export function stockStatus(p: { stock: number; lowStockThreshold: number; availableOnRequest: boolean }) {
   if (p.availableOnRequest) return { key: "request", label: "Available on request" } as const;

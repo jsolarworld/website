@@ -19,7 +19,7 @@ export default async function CheckoutPage() {
   return (
     <Section tone="page" className="py-10 sm:py-14">
       <Container>
-        <SectionHeader eyebrow="Checkout" title={cart.needsConfirmation ? "Send your order" : "Place your order"} />
+        <SectionHeader as="h1" eyebrow="Checkout" title={cart.needsConfirmation ? "Send your order" : "Place your order"} />
         {!cart.ok ? (
           <Notice tone="warning" className="mt-8" title="Some items in your cart need attention">
             <Link href="/cart" className={buttonClass({ variant: "link" })}>

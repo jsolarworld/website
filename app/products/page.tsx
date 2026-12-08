@@ -19,7 +19,7 @@ export default async function ProductsPage({
   return (
     <Section tone="page" className="py-10 sm:py-14">
       <Container>
-        <SectionHeader eyebrow="Store" title="Solar products" lead="Genuine equipment, priced in naira, delivered to all 36 states." />
+        <SectionHeader as="h1" eyebrow="Store" title="Solar products" lead="Genuine equipment, priced in naira, delivered to all 36 states." />
         <div className="mt-8">
           <ProductListing basePath="/products" query={query} categories={categories} brands={brands} />
         </div>

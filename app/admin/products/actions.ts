@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { AUDITED_PRODUCT_FIELDS, diffFields, logAudit } from "@/lib/admin/audit";
 import { requireStaff } from "@/lib/admin/guard";
 import { can } from "@/lib/admin/permissions";
 import { parseProductForm, type FormErrors, type SpecField } from "@/lib/admin/product-form";
 import { db } from "@/lib/db";
+import { pingIndexNow } from "@/lib/seo/indexnow";
 import { slugify } from "@/lib/slug";
 
 export interface FormState {
@@ -160,5 +162,19 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   revalidatePath("/products");
   revalidatePath(`/products/${d.slug}`);
   revalidatePath("/solar-quote");
+  // Tell Bing straight away (docs/SEO-PLAYBOOK.md, step 9): the product, its price list and its brand page.
+  // Also when it was just unpublished, so the old page is dropped sooner.
+  if (d.status === "PUBLISHED" || existing?.status === "PUBLISHED") {
+    after(async () => {
+      const saved = await db.product.findUnique({ where: { id: savedId }, select: { slug: true, category: { select: { slug: true } }, brand: { select: { slug: true } } } });
+      if (!saved) return;
+      await pingIndexNow([
+        `/products/${saved.slug}`,
+        `/categories/${saved.category.slug}`,
+        ...(saved.brand ? [`/brands/${saved.brand.slug}`] : []),
+        ...(existing && existing.slug !== saved.slug ? [`/products/${existing.slug}`] : []),
+      ]);
+    });
+  }
   redirect(`/admin/products/${savedId}?saved=1`);
 }

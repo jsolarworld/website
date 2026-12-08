@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Card, CardBody, Container, Eyebrow, Section, buttonClass } from "@/components/ui";
-import { categoryLabel, readingMinutes, toBlocks } from "@/lib/blog";
+import { categoryLabel, readingMinutes, toBlocks, toInline } from "@/lib/blog";
 import { db } from "@/lib/db";
 import { getPost, relatedPosts } from "@/lib/posts";
 import { SITE, jsonLd } from "@/lib/site";
@@ -13,6 +13,19 @@ export const revalidate = 300;
 type Props = { params: Promise<{ slug: string }> };
 
 const dateFmt = new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
+
+/** A paragraph's text with its [words](/path) links to this site (lib/blog.ts) drawn as links. */
+function InlineText({ text }: { text: string }) {
+  return toInline(text).map((part, i) =>
+    part.href ? (
+      <Link key={i} href={part.href} className="font-medium text-strong underline underline-offset-4">
+        {part.text}
+      </Link>
+    ) : (
+      part.text
+    ),
+  );
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getPost((await params).slug);
@@ -129,11 +142,15 @@ export default async function PostPage({ params }: Props) {
               ) : b.type === "list" ? (
                 <ul key={i} className="list-disc space-y-1.5 pl-6">
                   {b.items.map((item, j) => (
-                    <li key={j}>{item}</li>
+                    <li key={j}>
+                      <InlineText text={item} />
+                    </li>
                   ))}
                 </ul>
               ) : (
-                <p key={i}>{b.text}</p>
+                <p key={i}>
+                  <InlineText text={b.text} />
+                </p>
               ),
             )}
           </div>

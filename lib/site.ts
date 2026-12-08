@@ -18,6 +18,15 @@ export const SITE = {
   ],
 } as const;
 
+/** The owner's longest warranty per product type (his questionnaire answers): the About page, llms.txt and the category FAQs. */
+export const WARRANTY = [
+  { label: "Solar panels", value: "up to 25 years" },
+  { label: "Lithium batteries", value: "up to 5 years" },
+  { label: "Solar street lights", value: "up to 5 years" },
+  { label: "Inverters", value: "up to 2 years" },
+  { label: "Tubular batteries", value: "up to 2 years" },
+];
+
 export function whatsappLink(text: string) {
   return `https://wa.me/${SITE.whatsapp}?text=${encodeURIComponent(text)}`;
 }
@@ -36,12 +45,21 @@ export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, "\u0
 export const MAP_QUERY = "Alaba International Market, Ojo, Lagos";
 export const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(MAP_QUERY)}`;
 
-/** LocalBusiness structured data, shared by the home and About pages. */
+/** Stable ids, so every page's structured data points at the same shop and site (an entity graph). */
+export const BUSINESS_ID = `${SITE.url}/#business`;
+export const WEBSITE_ID = `${SITE.url}/#website`;
+const LOGO_URL = `${SITE.url}/j-solar-world-logo.png`;
+
+/** The shop as a Store (a LocalBusiness), on the home and About pages; product offers name it as the seller by its @id. */
 export const localBusiness = {
   "@context": "https://schema.org",
-  "@type": "LocalBusiness",
+  "@type": "Store",
+  "@id": BUSINESS_ID,
   name: SITE.name,
+  alternateName: SITE.shortName,
   url: SITE.url,
+  logo: LOGO_URL,
+  image: LOGO_URL,
   telephone: `+234${SITE.phones[0].slice(1)}`,
   email: SITE.email,
   slogan: SITE.slogan,
@@ -60,4 +78,24 @@ export const localBusiness = {
     opens: "00:00",
     closes: "23:59",
   },
+  // Delivery to all 36 states and payment by bank transfer are the owner's verified answers (CLAUDE.md).
+  areaServed: { "@type": "Country", name: "Nigeria" },
+  currenciesAccepted: "NGN",
+  paymentAccepted: "Bank transfer",
+  knowsAbout: ["Solar inverters", "Lithium batteries", "Solar panels", "Solar street lights", "Solar water pumps", "Solar system installation"],
 };
+
+/** The site itself, on the home page: lets Google show "J Solar World" as the site's name in results. */
+export const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": WEBSITE_ID,
+  url: SITE.url,
+  name: SITE.shortName,
+  alternateName: [SITE.name, "jsolarworld.com"],
+  inLanguage: "en-NG",
+  publisher: { "@id": BUSINESS_ID },
+};
+
+/** How other structured data names the shop (a product's seller, a post's publisher). */
+export const businessRef = { "@type": "Store", "@id": BUSINESS_ID, name: SITE.name } as const;

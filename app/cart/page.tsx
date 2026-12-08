@@ -19,7 +19,7 @@ export default async function CartPage() {
   return (
     <Section tone="page" className="py-10 sm:py-14">
       <Container>
-        <SectionHeader eyebrow="Cart" title="Your cart" />
+        <SectionHeader as="h1" eyebrow="Cart" title="Your cart" />
         {cart.lines.length === 0 ? (
           <EmptyState
             className="mt-8"

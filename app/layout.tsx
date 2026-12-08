@@ -30,13 +30,18 @@ export const metadata: Metadata = {
     template: `%s — ${SITE.shortName}`,
   },
   description:
-    "Inverters, lithium and tubular batteries, solar panels, street lights and complete solar systems, " +
-    `sold and installed from ${SITE.address}. Nationwide delivery.`,
+    "Inverters, lithium batteries, solar panels, street lights and complete solar systems from Alaba International Market, Lagos, with delivery nationwide.",
+  // No url here: a layout-level og:url made every page that sets no Open Graph of its own claim to be the home page.
   openGraph: {
     type: "website",
     siteName: SITE.name,
     locale: "en_NG",
-    url: SITE.url,
+  },
+  twitter: { card: "summary_large_image", site: SITE.socials.find((s) => s.name === "X")?.handle ?? undefined },
+  // Search Console and Bing Webmaster Tools ownership, when verified by HTML tag rather than DNS (docs/SEO-PLAYBOOK.md).
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
   },
   // The icon files are in public/ under the names the favicon generator gave them.
   icons: {

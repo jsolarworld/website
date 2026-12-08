@@ -62,7 +62,7 @@ export function PostForm({ initial, isEdit }: { initial: PostFormInitial; isEdit
             name="body"
             label="Article"
             error={e.body}
-            hint={'Leave an empty line between paragraphs. Start a line with "## " for a heading and "- " for a list item.'}
+            hint={'Leave an empty line between paragraphs. Start a line with "## " for a heading and "- " for a list item. Link to a page of this site with [words](/categories/inverters).'}
           >
             {(f) => <Textarea {...f} rows={18} defaultValue={initial.body} className="font-mono text-sm" />}
           </Field>
