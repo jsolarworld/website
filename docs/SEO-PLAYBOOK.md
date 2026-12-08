@@ -183,7 +183,9 @@ after() when staff save a product (the product, its category, its brand page) or
 and `pnpm seo:indexnow` to submit every URL in the live sitemap at once.
 ```
 
-Status 2026-12-07: done. Run `pnpm seo:indexnow` once after this is deployed.
+Status 2026-12-08: deployed, and all 250 sitemap URLs submitted and accepted (HTTP 200). The first
+try, a minute after the deploy, got HTTP 403 before IndexNow had checked the key file; a retry a few
+minutes later worked, so a 403 right after changing the key is not a fault.
 
 ## 10. Monthly: content that wins questions (run with the owner's team)
 
@@ -213,7 +215,8 @@ page, a brand page, a guide or nothing should answer them. Report what you chang
 recommend, with the numbers.
 ```
 
-Status: needs Search Console data first (see below).
+Status: Search Console was set up on 2026-12-08. First run in early January 2027, once it holds about
+four weeks of data.
 
 ---
 
@@ -226,17 +229,25 @@ In order of impact. Each one is short; together they decide whether the work abo
    domain registrar (or put the HTML-tag code in `GOOGLE_SITE_VERIFICATION` on Vercel and redeploy).
    Submit `https://www.jsolarworld.com/sitemap.xml`. Use "URL inspection" -> "Request indexing" on the
    home page, `/products`, the inverter and lithium battery price lists and `/brands`.
+   *Done 2026-12-08 (property verified, sitemap submitted).*
 2. **Bing Webmaster Tools** (bing.com/webmasters): "Import from Google Search Console" (one click once
    step 1 is done). Then run `pnpm seo:indexnow` once from a machine with internet access.
+   *Done 2026-12-08 (imported; IndexNow submitted the whole sitemap the same day).*
 3. **Google Business Profile** for the shop, owned by the owner's Google account: name
    "J Solar World Energy", category "Solar energy equipment supplier" (plus "Battery store",
    "Electrical supply store"), the exact address used on the site, the pin on the shop itself, the
    phone 09044871185, hours (Mon–Sat 24 hours, Sunday closed), website link, photos of the shop front,
    the inside and stock, and products with prices. Google verifies by video or postcard. This is what
    puts the shop in the map results for "inverter shop Alaba" and "solar shop near me".
+   *Set up 2026-12-08.* Once Google has verified it, give Claude two links from the profile: the
+   shop's own Google Maps link (Share -> Copy link) and the "Ask for reviews" link. The site still
+   points at a Maps *search* for the address (`mapsLink` in `lib/site.ts`); with the shop's own link
+   it goes into the business JSON-LD (`sameAs`, `hasMap`), the About page's map and directions, and
+   a "Leave us a review" link in the order-completed email.
 4. **Reviews.** After every sale, send the customer the Business Profile's "Ask for reviews" link on
    WhatsApp. Real reviews are the strongest local ranking signal and what AI answers quote. Never buy
    or write them. Once there are real reviews on the site we can add review markup.
+   *Started 2026-12-08: keep asking after every sale, not only the first few.*
 5. **The owner's facts** (by voice call, read back): the shop's story and year it started, a landmark
    near F-Line 1424, the exact map pin, photos of the shop, which email is right
    (`Jsolarworld2@gmail.com` or the CAC one), and whether maintenance, repairs and replacement are
@@ -249,6 +260,8 @@ In order of impact. Each one is short; together they decide whether the work abo
    Felicity D2 100W street light was ₦2,800,000 while the D2 80W was ₦290,000. Give an "SEO title"
    to products whose names are too long or untidy for Google (21 on 2026-12-07, e.g. names starting
    with an emoji or reading "2pcs of 50kwh making it 100kwh..."): `pnpm seo:audit` lists them.
+   *SEO titles done 2026-12-08 for all 21 (live audit: 0 errors, 0 warnings). Three of them, for
+   products without a price, end "in Lagos, Nigeria": change that to "Price in Nigeria" once priced.*
 7. **Links and listings** that point to `www.jsolarworld.com`, with the same name, address and phone
    every time: Facebook, Instagram, TikTok and X bios; the WhatsApp Business profile and catalogue;
    VConnect, Finelib, BusinessList.com.ng and similar Nigerian directories; ask Felicity, Yohako,
