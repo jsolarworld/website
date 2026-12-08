@@ -261,8 +261,17 @@ export function statusChanged(o: MailOrder, shop: MailShop, to: OrderStatus, not
   if (!news) return null;
   const blocks: MailBlock[] = [hello(o), p(news.text(o, shop))];
   if (note) blocks.push({ type: "callout", tone: "brand", title: "Note from us", text: note });
-  if (to === "COMPLETED") blocks.push(itemRows(o, "What you bought"));
-  blocks.push(orderButton(o, "View your order"));
+  if (to === "COMPLETED") {
+    // Every finished order is asked, whatever the customer thinks of us: Google forbids asking only happy customers.
+    blocks.push(
+      itemRows(o, "What you bought"),
+      p("How did we do? A short review on Google helps other buyers choose a shop, and tells us what to do better."),
+      { type: "button", label: "Review us on Google", href: SITE.google.reviewUrl },
+      { type: "link", label: "View your order", href: o.link },
+    );
+  } else {
+    blocks.push(orderButton(o, "View your order"));
+  }
   return customer(o, {
     subject: `Order ${o.orderNumber}: ${STATUS_LABEL[to].toLowerCase()}`,
     preheader: news.heading,

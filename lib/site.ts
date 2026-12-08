@@ -16,6 +16,14 @@ export const SITE = {
     { name: "X", handle: "@jsolarworld", url: "https://x.com/jsolarworld" },
     { name: "Instagram", handle: "@jsolar_world2", url: "https://www.instagram.com/jsolar_world2/" },
   ],
+  // The shop's Google Business Profile (set up 2026-12-08): its Maps id (CID, the stable form of the owner's
+  // maps.app.goo.gl link), the profile's "Ask for reviews" link, and the pin the owner placed on the shop.
+  google: {
+    cid: "15411644640999034516",
+    reviewUrl: "https://g.page/r/CZTOTIclKeHVEAI/review",
+    lat: 6.4634767,
+    lng: 3.1931443,
+  },
 } as const;
 
 /** The owner's longest warranty per product type (his questionnaire answers): the About page, llms.txt and the category FAQs. */
@@ -41,9 +49,9 @@ export const formatNaira = (n: number) => naira.format(n);
 /** Escape "<" so JSON-LD can't close the script tag. */
 export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, "\u003c");
 
-/** Google Maps search for the market: the shop's own pin and a landmark are still to come from the owner. */
-export const MAP_QUERY = "Alaba International Market, Ojo, Lagos";
-export const mapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(MAP_QUERY)}`;
+/** The shop's own Google Maps listing (pin, directions, reviews), and the same listing as an embeddable map. */
+export const mapsLink = `https://maps.google.com/?cid=${SITE.google.cid}`;
+export const mapEmbedUrl = `https://maps.google.com/maps?cid=${SITE.google.cid}&output=embed`;
 
 /** Stable ids, so every page's structured data points at the same shop and site (an entity graph). */
 export const BUSINESS_ID = `${SITE.url}/#business`;
@@ -63,8 +71,10 @@ export const localBusiness = {
   telephone: `+234${SITE.phones[0].slice(1)}`,
   email: SITE.email,
   slogan: SITE.slogan,
-  // Tells search engines these profiles belong to the business on this site.
-  sameAs: SITE.socials.map((s) => s.url),
+  // Tells search engines these profiles, and the Google Business Profile, belong to the business on this site.
+  sameAs: [...SITE.socials.map((s) => s.url), mapsLink],
+  hasMap: mapsLink,
+  geo: { "@type": "GeoCoordinates", latitude: SITE.google.lat, longitude: SITE.google.lng },
   address: {
     "@type": "PostalAddress",
     streetAddress: "F-Line 1424, Ojo Alaba International Market",

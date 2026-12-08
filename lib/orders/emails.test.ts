@@ -61,6 +61,15 @@ describe("order emails", () => {
     expect(statusChanged(order, shop, "PAID")).toBeNull();
   });
 
+  it("asks for a Google review when the order is complete, and only then", () => {
+    const review = "https://g.page/r/CZTOTIclKeHVEAI/review";
+    const done = statusChanged({ ...order, status: "COMPLETED" }, shop, "COMPLETED")!;
+    expect(done.html).toContain(review);
+    expect(done.text).toContain(review);
+    expect(done.text).toContain(order.link);
+    expect(statusChanged(order, shop, "READY_FOR_PICKUP")?.html).not.toContain(review);
+  });
+
   it("tells staff to check the bank, not the receipt", () => {
     const m = staffTransferReported(order, "https://admin", { payerName: "Chinedu Okafor", amountNgn: 850_000, hasReceipt: true });
     expect(m.subject).toContain("Chinedu Okafor");

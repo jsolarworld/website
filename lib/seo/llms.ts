@@ -5,7 +5,7 @@ import { rangeText } from "./answers";
 import { categorySeo, sentenceCase } from "./categories";
 import { groupBySize, MIN_BRAND_PRODUCTS_INDEXED, sizeDimension } from "./sizes";
 import { monthLabel } from "./structured";
-import { SITE, WARRANTY, formatNaira } from "../site";
+import { SITE, WARRANTY, formatNaira, mapsLink } from "../site";
 
 /**
  * /llms.txt and /llms-full.txt (llmstxt.org): the shop's facts and price lists as plain Markdown, for AI
@@ -22,7 +22,7 @@ const unpriced = (products: { priceNgn: number | null }[]) => {
 function facts() {
   return [
     `- Name: ${SITE.name} (also "${SITE.shortName}"), a registered business name, CAC BN 9403389.`,
-    `- Shop: ${SITE.address}, Nigeria. ${SITE.hours}`,
+    `- Shop: ${SITE.address}, Nigeria. ${SITE.hours} [Google Maps listing, with reviews](${mapsLink}).`,
     `- Phone: ${SITE.phones.join(", ")} (WhatsApp ${SITE.phones[0]}). Email: ${SITE.email}.`,
     "- Delivery: to all 36 states of Nigeria. Transport is paid by the buyer and agreed on WhatsApp before anything is sent. Or collect from the shop.",
     "- Prices: in naira, no VAT added. A price is locked once payment is confirmed.",

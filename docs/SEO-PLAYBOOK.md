@@ -239,11 +239,12 @@ In order of impact. Each one is short; together they decide whether the work abo
    phone 09044871185, hours (Mon–Sat 24 hours, Sunday closed), website link, photos of the shop front,
    the inside and stock, and products with prices. Google verifies by video or postcard. This is what
    puts the shop in the map results for "inverter shop Alaba" and "solar shop near me".
-   *Set up 2026-12-08.* Once Google has verified it, give Claude two links from the profile: the
-   shop's own Google Maps link (Share -> Copy link) and the "Ask for reviews" link. The site still
-   points at a Maps *search* for the address (`mapsLink` in `lib/site.ts`); with the shop's own link
-   it goes into the business JSON-LD (`sameAs`, `hasMap`), the About page's map and directions, and
-   a "Leave us a review" link in the order-completed email.
+   *Set up 2026-12-08, and its links are on the site (`SITE.google` in `lib/site.ts`): the listing
+   in the business JSON-LD (`sameAs`, `hasMap`, `geo`), the About page's map and "Review us on
+   Google" link, and a review button in the order-completed email.* Still to fix in the profile:
+   Google shows the address as "Alaba Rago Rd, Ojo, Lagos 102113"; edit it to read
+   "F-Line 1424, Ojo Alaba International Market", as on the site, so the name, address and phone
+   match everywhere.
 4. **Reviews.** After every sale, send the customer the Business Profile's "Ask for reviews" link on
    WhatsApp. Real reviews are the strongest local ranking signal and what AI answers quote. Never buy
    or write them. Once there are real reviews on the site we can add review markup.

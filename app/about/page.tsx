@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Card, CardBody, Container, Eyebrow, Section, SectionHeader, SpecList, buttonClass } from "@/components/ui";
 import { ContactForm } from "@/components/contact-form";
 import { getBrands } from "@/lib/catalogue";
-import { MAP_QUERY, SITE, WARRANTY, jsonLd, localBusiness, mapsLink, telLink, whatsappLink } from "@/lib/site";
+import { SITE, WARRANTY, jsonLd, localBusiness, mapEmbedUrl, mapsLink, telLink, whatsappLink } from "@/lib/site";
 
 // The brand list follows the catalogue; nothing else here changes often.
 export const revalidate = 600;
@@ -28,7 +28,7 @@ export default async function AboutPage() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ ...localBusiness, hasMap: mapsLink }) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(localBusiness) }} />
 
       <Section tone="surface" className="border-b border-line py-10 sm:py-14">
         <Container>
@@ -138,16 +138,21 @@ export default async function AboutPage() {
               </dl>
               <div className="mt-6 overflow-hidden rounded-lg border border-line">
                 <iframe
-                  title={`Map of ${MAP_QUERY}`}
-                  src={`https://www.google.com/maps?q=${encodeURIComponent(MAP_QUERY)}&output=embed`}
+                  title={`Map: ${SITE.name}, Alaba International Market`}
+                  src={mapEmbedUrl}
                   className="block aspect-[4/3] w-full"
                   loading="lazy"
                   referrerPolicy="no-referrer-when-downgrade"
                 />
               </div>
-              <a href={mapsLink} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: "link", className: "mt-2" })}>
-                Open in Google Maps
-              </a>
+              <div className="mt-2 flex flex-wrap gap-x-6">
+                <a href={mapsLink} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: "link" })}>
+                  Open in Google Maps
+                </a>
+                <a href={SITE.google.reviewUrl} target="_blank" rel="noopener noreferrer" className={buttonClass({ variant: "link" })}>
+                  Review us on Google
+                </a>
+              </div>
             </div>
 
             <div>
